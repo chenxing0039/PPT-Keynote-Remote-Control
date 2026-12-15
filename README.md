@@ -8,19 +8,21 @@
 
 - `PPT+Keynote_远程控制.html`：单文件 Web 主控台（已内联全部样式，纯离线局域网可直接用浏览器打开）
 - `vicreo_style_listener_mac.py`：macOS 受控端监听服务（支持 Keynote / PowerPoint for Mac 首页、末页、自定义页码跳转与物理键码兜底）
-- `.github/workflows/build-mac-pkg.yml`：GitHub Actions 云端 Apple Silicon（M 系列芯片）自动编译 `.pkg` 配置
+- `.github/workflows/build-mac-pkg.yml`：GitHub Actions 云端 Apple Silicon（M 系列芯片）与 Intel（`x86_64`）自动编译 `.pkg` 配置
 - `packaging/build_pkg.sh`：`.app` 组装、Ad-hoc 签名与 `.pkg` 安装包构建脚本
 - `一键打包_生成PKG.command`：本地 Mac 双击一键打包备用脚本（带错误暂停防闪退）
 
 ---
 
-## 方式一：GitHub Actions 云端自动编译 Apple Silicon `.pkg`（推荐，新 Mac 免装 Python）
+## 方式一：GitHub Actions 云端自动编译 macOS `.pkg`（支持 M 芯片与 Intel，新 Mac 免装 Python）
 
 1. 在 GitHub 新建一个仓库（私有即可），将本目录全部文件（务必包含 `.github/workflows/build-mac-pkg.yml`）上传到仓库根目录。
-2. 打开仓库顶部的 **Actions** 页面 -> 左侧点击 **Build ShowAgentMac PKG (Apple Silicon)** -> 点击右侧 **Run workflow**。
-3. 等待约 2 分钟编译完成后，点进本次运行详情页，在页面底部的 **Artifacts** 下载 **`ShowAgentMac-arm64-PKG`** 压缩包。
-4. 解压后得到 `ShowAgentMac-arm64.pkg`，拷贝到新 Mac：
-   - **右键点击** `ShowAgentMac-arm64.pkg` -> 选择 **「打开」**（避免直接双击被未签名安全提示拦截），按向导安装到「应用程序」。
+2. 打开仓库顶部的 **Actions** 页面 -> 左侧点击 **Build ShowAgentMac PKG (Apple Silicon & Intel)** -> 点击右侧 **Run workflow**（可选同时编译或单独编译 `arm64` / `x86_64`）。
+3. 等待约 1~2 分钟编译完成后，点进本次运行详情页，在页面底部的 **Artifacts** 按设备芯片下载对应压缩包：
+   - **M 系列芯片（Apple Silicon）**：下载 **`ShowAgentMac-arm64-PKG`** -> 解压得到 `ShowAgentMac-arm64.pkg`
+   - **Intel 芯片（`x86_64`）**：下载 **`ShowAgentMac-x86_64-PKG`** -> 解压得到 `ShowAgentMac-x86_64.pkg`
+4. 将对应 `.pkg` 拷贝到新 Mac：
+   - **右键点击** `.pkg` -> 选择 **「打开」**（避免直接双击被未签名安全提示拦截），按向导安装到「应用程序」。
    - 打开「应用程序」双击 **ShowAgentMac**，自动弹出终端并显示本机真实局域网 IP（如 `192.168.1.50:8765`）及桌面 `演讲文件` 目录。
 
 > 若双击安装或启动时仍被 macOS 安全机制拦截：
