@@ -41,7 +41,7 @@ if ! python -m pip install --upgrade pip websockets pyinstaller pyobjc-framework
 fi
 
 echo "[4/5] 使用 PyInstaller 编译独立可执行文件..."
-pyinstaller --noconfirm --clean --onefile --name ShowAgentMac --collect-all websockets --hidden-import AppKit --hidden-import Foundation --hidden-import objc vicreo_style_listener_mac.py || pause_and_exit 1
+pyinstaller --noconfirm --clean --onefile --name ShowAgentMac --add-data "PPT+Keynote_远程控制.html:." --collect-all websockets --hidden-import AppKit --hidden-import Foundation --hidden-import objc vicreo_style_listener_mac.py || pause_and_exit 1
 
 echo "[5/5] 组装 ShowAgentMac.app 并生成 .pkg 安装包..."
 chmod +x packaging/build_pkg.sh

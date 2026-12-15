@@ -15,9 +15,11 @@ import websockets
 
 WS_HOST = "0.0.0.0"
 WS_PORT = 8765
+HTTP_PORT = 8766
 TCP_PORT = 10001
 DEFAULT_FOLDER_NAME = "演讲文件"
 CONFIG_FILE_NAME = ".vicreo_listener_state.json"
+CONTROLLER_HTML_NAME = "PPT+Keynote_远程控制.html"
 SUPPORTED_EXTS = {".ppt", ".pptx", ".pps", ".ppsx", ".key", ".dps"}
 
 # 默认优先使用原生 AppleScript 跳转（无需辅助功能权限、不受中文输入法干扰），失败时自动降级到硬件键码模拟。
@@ -1628,15 +1630,71 @@ class ListenerHub:
         t = threading.Thread(target=serve_tcp, daemon=True)
         t.start()
 
+    def resolve_controller_html_path(self) -> Optional[Path]:
+        candidates = []
+        meipass = getattr(sys, "_MEIPASS", None)
+        if meipass:
+            candidates.append(Path(meipass) / CONTROLLER_HTML_NAME)
+        if getattr(sys, "frozen", False):
+            candidates.append(Path(sys.executable).resolve().parent / CONTROLLER_HTML_NAME)
+        candidates.append(Path(__file__).resolve().parent / CONTROLLER_HTML_NAME)
+        for p in candidates:
+            if p.exists() and p.is_file():
+                return p
+        return None
+
+    def start_http_controller_server(self) -> None:
+        if getattr(self, "_http_started", False):
+            return
+        self._http_started = True
+        html_path = self.resolve_controller_html_path()
+        if not html_path:
+            print(f"[HTTP] 未找到内置主控页 {CONTROLLER_HTML_NAME}，跳过 {HTTP_PORT} 端口服务")
+            return
+
+        def serve_http() -> None:
+            from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+            class ControllerHandler(BaseHTTPRequestHandler):
+                def do_GET(self) -> None:  # noqa: N802
+                    req_path = self.path.split("?", 1)[0]
+                    if req_path in ("/", "/index.html", f"/{CONTROLLER_HTML_NAME}"):
+                        try:
+                            data = html_path.read_bytes()
+                            self.send_response(200)
+                            self.send_header("Content-Type", "text/html; charset=utf-8")
+                            self.send_header("Content-Length", str(len(data)))
+                            self.send_header("Cache-Control", "no-cache")
+                            self.end_headers()
+                            self.wfile.write(data)
+                        except Exception as exc:
+                            self.send_error(500, f"Read error: {exc}")
+                        return
+                    self.send_error(404, "Not Found")
+
+                def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+                    return
+
+            try:
+                srv = ThreadingHTTPServer((WS_HOST, HTTP_PORT), ControllerHandler)
+                srv.daemon_threads = True
+                srv.serve_forever()
+            except Exception as exc:
+                print(f"[HTTP] bind {HTTP_PORT} skipped: {exc}")
+
+        t = threading.Thread(target=serve_http, daemon=True)
+        t.start()
+
     async def run(self) -> None:
         self.loop = asyncio.get_running_loop()
         self.stop_event = asyncio.Event()
         self.server_ready = False
         self.server_error = None
         self.start_tcp_fallback_server()
+        self.start_http_controller_server()
         info = get_machine_info(self.watched_dir)
         print("=" * 64)
-        print("  ShowAgentMac · 跨平台多机演示受控端 (Keynote / PowerPoint)")
+        print("  ShowAgent · 跨平台多机演示受控端 (Keynote / PowerPoint)")
         print("=" * 64)
         print(f"[VICREO LISTENER] 系统架构: {info['os']} ({info['arch']})")
         print(f"[VICREO LISTENER] 本机主用局域网 IP: {info['ip']}")
@@ -1644,6 +1702,7 @@ class ListenerHub:
         print(f"[VICREO LISTENER] 桌面监听目录: {self.watched_dir}")
         print(f"[VICREO LISTENER] 主控端请填写: {info['ip']}:{WS_PORT}")
         print(f"[VICREO LISTENER] WebSocket 地址: ws://{info['ip']}:{WS_PORT} (监听 {WS_HOST}:{WS_PORT})")
+        print(f"[VICREO LISTENER] 通用 Web 主控台: http://{info['ip']}:{HTTP_PORT}")
         print("-" * 64)
         print("[权限提示] 首次使用请在「系统设置 -> 隐私与安全性」中开启：")
         print("  1. 自动化：允许 ShowAgentMac 控制 Keynote、Microsoft PowerPoint、System Events")
@@ -1776,6 +1835,9 @@ def run_macos_menubar_app(hub: ListenerHub) -> bool:
 
             menu.addItem_(NSMenuItem.separatorItem())
 
+            if self.hub.resolve_controller_html_path():
+                self._add_action_item(menu, "打开 Web 主控台（浏览器）", "openWebController:")
+                self._add_action_item(menu, f"复制主控台网址：http://{info['ip']}:{HTTP_PORT}", "copyWebUrl:")
             self._add_action_item(menu, f"打开「{self.hub.watched_dir.name}」目录", "openWatchedFolder:")
             self._add_action_item(menu, "复制连接地址", "copyAddress:")
 
@@ -1810,6 +1872,16 @@ def run_macos_menubar_app(hub: ListenerHub) -> bool:
             pb.clearContents()
             pb.setString_forType_(addr, NSPasteboardTypeString)
             self.copied_tip_until = time.time() + 3.0
+
+        def openWebController_(self, sender: Any) -> None:
+            subprocess.Popen(["open", f"http://127.0.0.1:{HTTP_PORT}"])
+
+        def copyWebUrl_(self, sender: Any) -> None:
+            info = get_machine_info(self.hub.watched_dir)
+            url = f"http://{info['ip']}:{HTTP_PORT}"
+            pb = NSPasteboard.generalPasteboard()
+            pb.clearContents()
+            pb.setString_forType_(url, NSPasteboardTypeString)
 
         def openWatchedFolder_(self, sender: Any) -> None:
             self.hub.watched_dir = ensure_watched_desktop_folder()
@@ -1965,6 +2037,19 @@ def run_windows_tray_app(hub: ListenerHub) -> bool:
         except Exception:
             pass
 
+    def on_open_web(_icon: Any, _item: Any) -> None:
+        import webbrowser
+        webbrowser.open(f"http://127.0.0.1:{HTTP_PORT}")
+
+    def on_copy_web_url(icon: Any, _item: Any) -> None:
+        info = get_machine_info(hub.watched_dir)
+        url = f"http://{info['ip']}:{HTTP_PORT}"
+        _copy_text_windows(url)
+        try:
+            icon.notify(f"已复制主控台网址：{url}", "ShowAgentWin")
+        except Exception:
+            pass
+
     def on_quit(icon: Any, _item: Any) -> None:
         hub.request_stop()
         icon.stop()
@@ -1976,6 +2061,11 @@ def run_windows_tray_app(hub: ListenerHub) -> bool:
         pystray.MenuItem(get_last_cmd_text, None, enabled=False),
         pystray.MenuItem(get_arch_text, None, enabled=False),
         pystray.Menu.SEPARATOR,
+        pystray.MenuItem("打开 Web 主控台（浏览器）", on_open_web),
+        pystray.MenuItem(
+            lambda _item: f"复制主控台网址：http://{get_machine_info(hub.watched_dir)['ip']}:{HTTP_PORT}",
+            on_copy_web_url,
+        ),
         pystray.MenuItem(lambda _item: f"打开「{hub.watched_dir.name}」目录", on_open_folder),
         pystray.MenuItem("复制连接地址", on_copy_address),
         pystray.MenuItem("查看运行日志", on_open_log),

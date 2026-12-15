@@ -1,0 +1,35 @@
+name: Publish Universal Web Controller HTML
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - "PPT+Keynote_远程控制.html"
+      - ".github/workflows/build-web-controller.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  publish-web-controller:
+    name: Package Universal Web Controller HTML
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare standalone web controller bundle
+        run: |
+          mkdir -p web_bundle
+          cp "PPT+Keynote_远程控制.html" web_bundle/
+          ls -lh web_bundle/
+
+      - name: Upload WebController-HTML artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WebController-HTML
+          path: web_bundle/
+          retention-days: 30

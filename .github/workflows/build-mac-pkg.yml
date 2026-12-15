@@ -30,6 +30,7 @@ on:
       - master
     paths:
       - "vicreo_style_listener_mac.py"
+      - "PPT+Keynote_远程控制.html"
       - "packaging/**"
       - ".github/workflows/build-mac-pkg.yml"
 
@@ -84,6 +85,7 @@ jobs:
             --clean \
             --onefile \
             --name ShowAgentMac \
+            --add-data "PPT+Keynote_远程控制.html:." \
             --collect-all websockets \
             --hidden-import AppKit \
             --hidden-import Foundation \
@@ -103,9 +105,6 @@ jobs:
           mkdir -p release_bundle
           cp ShowAgentMac-arm64.pkg release_bundle/
           cp dist/ShowAgentMac release_bundle/ShowAgentMac-cli
-          if [ -f "PPT+Keynote_远程控制.html" ]; then
-            cp "PPT+Keynote_远程控制.html" release_bundle/
-          fi
           ditto -c -k --sequesterRsrc --keepParent ShowAgentMac.app release_bundle/ShowAgentMac.app.zip
           cat > release_bundle/新Mac安装与权限指南.txt <<'GUIDE_EOF'
           === ShowAgentMac (Apple Silicon M系列芯片) 安装说明 ===
@@ -187,6 +186,7 @@ jobs:
             --clean \
             --onefile \
             --name ShowAgentMac \
+            --add-data "PPT+Keynote_远程控制.html:." \
             --collect-all websockets \
             --hidden-import AppKit \
             --hidden-import Foundation \
@@ -206,9 +206,6 @@ jobs:
           mkdir -p release_bundle
           cp ShowAgentMac-x86_64.pkg release_bundle/
           cp dist/ShowAgentMac release_bundle/ShowAgentMac-cli
-          if [ -f "PPT+Keynote_远程控制.html" ]; then
-            cp "PPT+Keynote_远程控制.html" release_bundle/
-          fi
           ditto -c -k --sequesterRsrc --keepParent ShowAgentMac.app release_bundle/ShowAgentMac.app.zip
           cat > release_bundle/新Mac安装与权限指南.txt <<'GUIDE_EOF'
           === ShowAgentMac (Intel x86_64 芯片) 安装说明 ===
