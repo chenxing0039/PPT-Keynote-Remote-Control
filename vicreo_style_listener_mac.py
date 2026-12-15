@@ -1019,6 +1019,270 @@ class MacPresentationController:
 mac_presentation_controller = MacPresentationController()
 
 
+class WindowsPresentationController:
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._last_file_path: Optional[str] = None
+
+    def _send_vk(self, vk_code: int) -> None:
+        import ctypes
+        KEYEVENTF_KEYUP = 0x0002
+        ctypes.windll.user32.keybd_event(vk_code, 0, 0, 0)
+        time.sleep(0.02)
+        ctypes.windll.user32.keybd_event(vk_code, 0, KEYEVENTF_KEYUP, 0)
+
+    def _send_nav_keys(self, action: str, page: Optional[int] = None) -> None:
+        VK_RETURN = 0x0D
+        VK_ESCAPE = 0x1B
+        VK_END = 0x23
+        VK_HOME = 0x24
+        VK_LEFT = 0x25
+        VK_RIGHT = 0x27
+        VK_F5 = 0x74
+        if action == "next":
+            self._send_vk(VK_RIGHT)
+        elif action == "prev":
+            self._send_vk(VK_LEFT)
+        elif action == "first":
+            self._send_vk(VK_HOME)
+        elif action == "last":
+            self._send_vk(VK_END)
+        elif action == "play":
+            self._send_vk(VK_F5)
+        elif action in ("stop_play", "exit"):
+            self._send_vk(VK_ESCAPE)
+        elif action == "goto":
+            for ch in str(max(1, int(page or 1))):
+                if ch.isdigit():
+                    self._send_vk(0x30 + int(ch))
+                    time.sleep(0.02)
+            self._send_vk(VK_RETURN)
+
+    def _get_ppt_app(self):
+        import pythoncom
+        import win32com.client
+        pythoncom.CoInitialize()
+        for prog_id in ("PowerPoint.Application", "KWPP.Application", "WPP.Application"):
+            try:
+                return win32com.client.GetActiveObject(prog_id)
+            except Exception:
+                continue
+        for prog_id in ("PowerPoint.Application", "KWPP.Application", "WPP.Application"):
+            try:
+                app = win32com.client.Dispatch(prog_id)
+                try:
+                    app.Visible = True
+                except Exception:
+                    pass
+                return app
+            except Exception:
+                continue
+        return None
+
+    def _build_telemetry(self, app: Any, resolved_path: Optional[str], fallback_status: str) -> Dict[str, Any]:
+        cur = 1
+        tot = 0
+        status = fallback_status
+        active_file = resolved_path or self._last_file_path
+        try:
+            if app is not None:
+                if app.SlideShowWindows.Count > 0:
+                    ssw = app.SlideShowWindows(1)
+                    status = "playing"
+                    try:
+                        cur = int(ssw.View.CurrentShowPosition)
+                    except Exception:
+                        pass
+                    try:
+                        tot = int(ssw.Presentation.Slides.Count)
+                    except Exception:
+                        pass
+                    try:
+                        active_file = str(ssw.Presentation.FullName or active_file or "")
+                    except Exception:
+                        pass
+                elif app.Presentations.Count > 0:
+                    pres = app.ActivePresentation
+                    status = "opened" if fallback_status != "idle" else "idle"
+                    try:
+                        tot = int(pres.Slides.Count)
+                    except Exception:
+                        pass
+                    try:
+                        cur = int(app.ActiveWindow.View.Slide.SlideIndex)
+                    except Exception:
+                        cur = 1
+                    try:
+                        active_file = str(pres.FullName or active_file or "")
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+        return {
+            "type": "telemetry",
+            "telemetry": {
+                "active_file": active_file,
+                "status": status,
+                "current_page": cur,
+                "total_pages": tot,
+            },
+        }
+
+    def execute(self, action: str, file_path: Optional[str] = None, page: Optional[int] = None) -> Dict[str, Any]:
+        with self._lock:
+            resolved_path = file_path or self._last_file_path
+            if file_path:
+                self._last_file_path = file_path
+
+            app = None
+            try:
+                app = self._get_ppt_app()
+            except Exception:
+                app = None
+
+            if action == "open":
+                if not resolved_path or not Path(resolved_path).exists():
+                    return {"type": "ack", "ok": False, "action": action, "message": f"文件不存在: {resolved_path}"}
+                if app is not None:
+                    try:
+                        target_norm = os.path.normcase(os.path.abspath(resolved_path))
+                        opened_pres = None
+                        for i in range(1, app.Presentations.Count + 1):
+                            p_item = app.Presentations(i)
+                            try:
+                                if os.path.normcase(os.path.abspath(str(p_item.FullName))) == target_norm:
+                                    opened_pres = p_item
+                                    break
+                            except Exception:
+                                pass
+                        if opened_pres is None:
+                            opened_pres = app.Presentations.Open(os.path.abspath(resolved_path), ReadOnly=False, Untitled=False, WithWindow=True)
+                        try:
+                            app.Visible = True
+                            app.Activate()
+                        except Exception:
+                            pass
+                        return self._build_telemetry(app, resolved_path, "opened")
+                    except Exception:
+                        pass
+                try:
+                    os.startfile(resolved_path)  # type: ignore[attr-defined]
+                    return {"type": "telemetry", "telemetry": {"active_file": resolved_path, "status": "opened", "current_page": 1, "total_pages": 0}}
+                except Exception as exc:
+                    return {"type": "ack", "ok": False, "action": action, "message": f"打开文件失败: {exc}"}
+
+            if action == "play":
+                if app is not None:
+                    try:
+                        if resolved_path and Path(resolved_path).exists():
+                            target_norm = os.path.normcase(os.path.abspath(resolved_path))
+                            found = None
+                            for i in range(1, app.Presentations.Count + 1):
+                                p_item = app.Presentations(i)
+                                try:
+                                    if os.path.normcase(os.path.abspath(str(p_item.FullName))) == target_norm:
+                                        found = p_item
+                                        break
+                                except Exception:
+                                    pass
+                            if found is None:
+                                found = app.Presentations.Open(os.path.abspath(resolved_path), ReadOnly=False, Untitled=False, WithWindow=True)
+                            if app.SlideShowWindows.Count == 0:
+                                found.SlideShowSettings.Run()
+                        elif app.Presentations.Count > 0 and app.SlideShowWindows.Count == 0:
+                            app.ActivePresentation.SlideShowSettings.Run()
+                        time.sleep(0.12)
+                        return self._build_telemetry(app, resolved_path, "playing")
+                    except Exception:
+                        pass
+                if resolved_path and Path(resolved_path).exists():
+                    try:
+                        os.startfile(resolved_path)  # type: ignore[attr-defined]
+                        time.sleep(0.8)
+                    except Exception:
+                        pass
+                self._send_nav_keys("play")
+                time.sleep(0.15)
+                return self._build_telemetry(app, resolved_path, "playing")
+
+            if action in ("stop_play", "exit"):
+                if app is not None:
+                    try:
+                        while app.SlideShowWindows.Count > 0:
+                            app.SlideShowWindows(1).View.Exit()
+                        return self._build_telemetry(app, resolved_path, "opened")
+                    except Exception:
+                        pass
+                self._send_nav_keys("stop_play")
+                return self._build_telemetry(app, resolved_path, "opened")
+
+            if action == "close":
+                if app is not None:
+                    try:
+                        while app.SlideShowWindows.Count > 0:
+                            app.SlideShowWindows(1).View.Exit()
+                        if app.Presentations.Count > 0:
+                            app.ActivePresentation.Close()
+                    except Exception:
+                        pass
+                return {"type": "telemetry", "telemetry": {"active_file": resolved_path, "status": "idle", "current_page": 1, "total_pages": 0}}
+
+            if action in ("next", "prev"):
+                if app is not None:
+                    try:
+                        if app.SlideShowWindows.Count > 0:
+                            view = app.SlideShowWindows(1).View
+                            if action == "next":
+                                view.Next()
+                            else:
+                                view.Previous()
+                            time.sleep(0.05)
+                            return self._build_telemetry(app, resolved_path, "playing")
+                    except Exception:
+                        pass
+                self._send_nav_keys(action)
+                time.sleep(0.05)
+                return self._build_telemetry(app, resolved_path, "playing")
+
+            if action in ("first", "last", "goto"):
+                target_page = max(1, int(page or 1))
+                if app is not None:
+                    try:
+                        if app.SlideShowWindows.Count > 0:
+                            ssw = app.SlideShowWindows(1)
+                            tot = int(ssw.Presentation.Slides.Count)
+                            if action == "first":
+                                target_page = 1
+                            elif action == "last":
+                                target_page = max(1, tot)
+                            else:
+                                target_page = min(target_page, tot) if tot > 0 else target_page
+                            ssw.View.GotoSlide(target_page)
+                            time.sleep(0.06)
+                            return self._build_telemetry(app, resolved_path, "playing")
+                        if app.Presentations.Count > 0:
+                            tot = int(app.ActivePresentation.Slides.Count)
+                            if action == "first":
+                                target_page = 1
+                            elif action == "last":
+                                target_page = max(1, tot)
+                            else:
+                                target_page = min(target_page, tot) if tot > 0 else target_page
+                            app.ActiveWindow.View.GotoSlide(target_page)
+                            time.sleep(0.06)
+                            return self._build_telemetry(app, resolved_path, "opened")
+                    except Exception:
+                        pass
+                self._send_nav_keys(action, target_page)
+                time.sleep(0.08)
+                return self._build_telemetry(app, resolved_path, "playing")
+
+            return {"type": "ack", "ok": True, "action": action, "file_path": resolved_path, "page": page}
+
+
+windows_presentation_controller = WindowsPresentationController()
+
+
 def execute_presentation_action(action: str, file_path: Optional[str] = None, page: Optional[int] = None) -> Dict[str, Any]:
     sys_name = platform.system().lower()
     print(f"[CMD] action={action} file={file_path} page={page} os={sys_name}")
@@ -1026,13 +1290,8 @@ def execute_presentation_action(action: str, file_path: Optional[str] = None, pa
     if sys_name == "darwin":
         return mac_presentation_controller.execute(action, file_path, page)
 
-    if sys_name == "windows" and file_path:
-        p = Path(file_path)
-        if p.exists() and action in ("open", "play"):
-            try:
-                os.startfile(str(p))  # type: ignore[attr-defined]
-            except Exception:
-                pass
+    if sys_name == "windows":
+        return windows_presentation_controller.execute(action, file_path, page)
 
     return {
         "type": "ack",
@@ -1230,6 +1489,11 @@ class ListenerHub:
 
 
 def get_log_file_path() -> Path:
+    if platform.system().lower() == "windows":
+        base = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local"))
+        log_dir = base / "ShowAgentWin"
+        log_dir.mkdir(parents=True, exist_ok=True)
+        return log_dir / "ShowAgentWin.log"
     log_dir = Path.home() / "Library" / "Logs"
     log_dir.mkdir(parents=True, exist_ok=True)
     return log_dir / "ShowAgentMac.log"
@@ -1418,11 +1682,144 @@ def run_macos_menubar_app(hub: ListenerHub) -> bool:
     return True
 
 
+def _copy_text_windows(text: str) -> None:
+    import ctypes
+    CF_UNICODETEXT = 13
+    GMEM_MOVEABLE = 0x0002
+    user32 = ctypes.windll.user32
+    kernel32 = ctypes.windll.kernel32
+    data = (text + "\0").encode("utf-16-le")
+    if not user32.OpenClipboard(None):
+        return
+    try:
+        user32.EmptyClipboard()
+        h_mem = kernel32.GlobalAlloc(GMEM_MOVEABLE, len(data))
+        if not h_mem:
+            return
+        ptr = kernel32.GlobalLock(h_mem)
+        if ptr:
+            ctypes.memmove(ptr, data, len(data))
+            kernel32.GlobalUnlock(h_mem)
+            user32.SetClipboardData(CF_UNICODETEXT, h_mem)
+    finally:
+        user32.CloseClipboard()
+
+
+def run_windows_tray_app(hub: ListenerHub) -> bool:
+    try:
+        import pystray
+        from PIL import Image, ImageDraw
+    except Exception as exc:
+        print(f"[TRAY] pystray/Pillow 不可用，回退到终端运行模式: {exc}")
+        return False
+
+    log_path = get_log_file_path()
+    if not sys.stdout or not sys.stdout.isatty():
+        setup_gui_logging()
+
+    def _runner() -> None:
+        try:
+            asyncio.run(hub.run())
+        except Exception as exc:
+            print(f"[HUB] 后台线程异常: {exc}")
+
+    threading.Thread(target=_runner, daemon=True).start()
+
+    def create_tray_image() -> Any:
+        img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(img)
+        draw.rounded_rectangle([4, 4, 60, 60], radius=14, fill=(37, 99, 235, 255))
+        draw.polygon([(24, 19), (24, 45), (46, 32)], fill=(255, 255, 255, 255))
+        return img
+
+    copied_tip_until = [0.0]
+
+    def get_status_text(_item: Any) -> str:
+        if hub.server_ready:
+            return f"● ShowAgentWin 运行中 (端口 {WS_PORT})"
+        if hub.server_error:
+            return f"✕ {hub.server_error}"
+        return "○ 正在启动监听服务..."
+
+    def get_addr_text(_item: Any) -> str:
+        info = get_machine_info(hub.watched_dir)
+        addr = f"{info['ip']}:{WS_PORT}"
+        if time.time() < copied_tip_until[0]:
+            return f"✓ 已复制：{addr}"
+        return f"连接地址：{addr}（点击复制）"
+
+    def get_clients_text(_item: Any) -> str:
+        return f"已连接主控端：{len(hub.clients)} 台"
+
+    def get_last_cmd_text(_item: Any) -> str:
+        return f"最近指令：{hub.last_command_summary}"
+
+    def get_arch_text(_item: Any) -> str:
+        info = get_machine_info(hub.watched_dir)
+        return f"系统架构：{info['os']} ({info['arch']})"
+
+    def on_copy_address(icon: Any, _item: Any) -> None:
+        info = get_machine_info(hub.watched_dir)
+        addr = f"{info['ip']}:{WS_PORT}"
+        _copy_text_windows(addr)
+        copied_tip_until[0] = time.time() + 3.0
+        try:
+            icon.notify(f"已复制连接地址：{addr}", "ShowAgentWin")
+        except Exception:
+            pass
+
+    def on_open_folder(_icon: Any, _item: Any) -> None:
+        hub.watched_dir = ensure_watched_desktop_folder()
+        try:
+            os.startfile(str(hub.watched_dir))  # type: ignore[attr-defined]
+        except Exception:
+            pass
+
+    def on_open_log(_icon: Any, _item: Any) -> None:
+        if not log_path.exists():
+            log_path.touch()
+        try:
+            os.startfile(str(log_path))  # type: ignore[attr-defined]
+        except Exception:
+            pass
+
+    def on_quit(icon: Any, _item: Any) -> None:
+        hub.request_stop()
+        icon.stop()
+
+    menu = pystray.Menu(
+        pystray.MenuItem(get_status_text, None, enabled=False),
+        pystray.MenuItem(get_addr_text, on_copy_address, default=True),
+        pystray.MenuItem(get_clients_text, None, enabled=False),
+        pystray.MenuItem(get_last_cmd_text, None, enabled=False),
+        pystray.MenuItem(get_arch_text, None, enabled=False),
+        pystray.Menu.SEPARATOR,
+        pystray.MenuItem(lambda _item: f"打开「{hub.watched_dir.name}」目录", on_open_folder),
+        pystray.MenuItem("复制连接地址", on_copy_address),
+        pystray.MenuItem("查看运行日志", on_open_log),
+        pystray.Menu.SEPARATOR,
+        pystray.MenuItem("退出 ShowAgentWin", on_quit),
+    )
+
+    tray_icon = pystray.Icon(
+        "ShowAgentWin",
+        create_tray_image(),
+        "ShowAgentWin · PPT 远程播控",
+        menu,
+    )
+    tray_icon.run()
+    return True
+
+
 if __name__ == "__main__":
     hub = ListenerHub()
     cli_only = "--cli" in sys.argv
-    if platform.system().lower() == "darwin" and not cli_only:
+    sys_name = platform.system().lower()
+    if sys_name == "darwin" and not cli_only:
         if run_macos_menubar_app(hub):
+            sys.exit(0)
+    elif sys_name == "windows" and not cli_only:
+        if run_windows_tray_app(hub):
             sys.exit(0)
     try:
         asyncio.run(hub.run())

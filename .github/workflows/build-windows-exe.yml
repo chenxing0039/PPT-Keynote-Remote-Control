@@ -1,0 +1,85 @@
+name: Build ShowAgentWin EXE (Windows x64 Tray App)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - "vicreo_style_listener_mac.py"
+      - ".github/workflows/build-windows-exe.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows-x64-exe:
+    name: Build Windows (x64) System Tray EXE
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install websockets pyinstaller pystray pillow pywin32
+
+      - name: Compile ShowAgentWin.exe with PyInstaller (Windowed / System Tray)
+        run: |
+          python -m py_compile vicreo_style_listener_mac.py
+          pyinstaller `
+            --noconfirm `
+            --clean `
+            --onefile `
+            --windowed `
+            --name ShowAgentWin `
+            --collect-all websockets `
+            --collect-all pystray `
+            --hidden-import PIL `
+            --hidden-import win32com.client `
+            --hidden-import pythoncom `
+            vicreo_style_listener_mac.py
+          dir dist\ShowAgentWin.exe
+
+      - name: Package release bundle for artifact upload
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release_bundle | Out-Null
+          Copy-Item dist\ShowAgentWin.exe release_bundle\
+          if (Test-Path "PPT+Keynote_远程控制.html") {
+            Copy-Item "PPT+Keynote_远程控制.html" release_bundle\
+          }
+          @'
+          === ShowAgentWin (Windows x64 系统托盘版) 使用说明 ===
+
+          1. 启动（免装 Python，无黑框命令行窗口）：
+             - 双击运行 ShowAgentWin.exe（若出现 Windows Defender SmartScreen 提示，点击「更多信息 -> 仍要运行」）。
+             - 若弹出 Windows 防火墙提示，请务必勾选「专用网络」和「公用网络」并点击「允许访问」，以便局域网主控台连接 8765 端口。
+             - 启动后无独立窗口，程序图标会驻留在任务栏右下角系统托盘（若被折叠，点击右下角 ^ 箭头即可看到蓝色播放图标）。
+
+          2. 查看状态与复制连接地址：
+             - 右键点击（或左键点击）右下角托盘图标，即可查看：
+               * 运行状态（端口 8765）
+               * 本机局域网连接地址（例如 192.168.1.50:8765），点击即可一键复制
+               * 已连接主控端数量、最近播控指令
+               * 快捷打开桌面「演讲文件」目录、查看运行日志或安全退出
+
+          3. 主控端连接：
+             - 在任意手机 / iPad / 电脑浏览器打开 PPT+Keynote_远程控制.html（已内联样式，纯离线可用）。
+             - 点击右上角「+ 添加机器」，粘贴托盘菜单复制的 IP:8765，即可远程控制 PowerPoint / WPS 打开、放映、上下翻页及指定页码跳转。
+          '@ | Out-File -FilePath release_bundle\Windows安装与使用指南.txt -Encoding utf8
+          Get-ChildItem release_bundle
+
+      - name: Upload ShowAgentWin EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ShowAgentWin-x64-EXE
+          path: release_bundle/
+          retention-days: 30

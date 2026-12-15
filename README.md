@@ -7,8 +7,9 @@
 ## 目录结构
 
 - `PPT+Keynote_远程控制.html`：单文件 Web 主控台（已内联全部样式，纯离线局域网可直接用浏览器打开）
-- `vicreo_style_listener_mac.py`：macOS 受控端监听服务（支持 Keynote / PowerPoint for Mac 首页、末页、自定义页码跳转与物理键码兜底）
+- `vicreo_style_listener_mac.py`：跨平台受控端监听服务（macOS 顶部菜单栏驻留 / Windows 任务栏右下角系统托盘驻留，支持 Keynote / PowerPoint / WPS 首页、末页、自定义页码跳转与物理键码兜底）
 - `.github/workflows/build-mac-pkg.yml`：GitHub Actions 云端 Apple Silicon（M 系列芯片）与 Intel（`x86_64`）自动编译 `.pkg` 配置
+- `.github/workflows/build-windows-exe.yml`：GitHub Actions 云端 Windows（`x64`）系统托盘独立 `.exe` 自动编译配置
 - `packaging/build_pkg.sh`：`.app` 组装、Ad-hoc 签名与 `.pkg` 安装包构建脚本
 - `一键打包_生成PKG.command`：本地 Mac 双击一键打包备用脚本（带错误暂停防闪退）
 
