@@ -34,14 +34,14 @@ python3 -m venv .venv_build || pause_and_exit 1
 # shellcheck disable=SC1091
 source .venv_build/bin/activate || pause_and_exit 1
 
-echo "[3/5] 安装打包依赖 (websockets, pyinstaller)..."
-if ! python -m pip install --upgrade pip websockets pyinstaller; then
+echo "[3/5] 安装打包依赖 (websockets, pyinstaller, pyobjc-framework-Cocoa)..."
+if ! python -m pip install --upgrade pip websockets pyinstaller pyobjc-framework-Cocoa; then
   echo "[提示] 默认源安装失败，自动切换清华镜像重试..."
-  python -m pip install -i https://pypi.tuna.tsinghua.edu.cn/simple --upgrade pip websockets pyinstaller || pause_and_exit 1
+  python -m pip install -i https://pypi.tuna.tsinghua.edu.cn/simple --upgrade pip websockets pyinstaller pyobjc-framework-Cocoa || pause_and_exit 1
 fi
 
 echo "[4/5] 使用 PyInstaller 编译独立可执行文件..."
-pyinstaller --noconfirm --clean --onefile --name ShowAgentMac --collect-all websockets vicreo_style_listener_mac.py || pause_and_exit 1
+pyinstaller --noconfirm --clean --onefile --name ShowAgentMac --collect-all websockets --hidden-import AppKit --hidden-import Foundation --hidden-import objc vicreo_style_listener_mac.py || pause_and_exit 1
 
 echo "[5/5] 组装 ShowAgentMac.app 并生成 .pkg 安装包..."
 chmod +x packaging/build_pkg.sh

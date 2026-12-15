@@ -1048,6 +1048,26 @@ class ListenerHub:
         self.watched_dir = ensure_watched_desktop_folder()
         self.clients: Set[Any] = set()
         self.loop: Optional[asyncio.AbstractEventLoop] = None
+        self.server_ready: bool = False
+        self.server_error: Optional[str] = None
+        self.last_command_summary: str = "暂无播控指令"
+        self.stop_event: Optional[asyncio.Event] = None
+        self._tcp_started: bool = False
+
+    def _record_command(self, action: Optional[str], page: Optional[int] = None) -> None:
+        if not action:
+            return
+        if action == "goto" and page is not None:
+            self.last_command_summary = f"跳转第 {page} 页 ({time.strftime('%H:%M:%S')})"
+        else:
+            self.last_command_summary = f"{action} ({time.strftime('%H:%M:%S')})"
+
+    def request_stop(self) -> None:
+        if self.loop and self.stop_event:
+            try:
+                self.loop.call_soon_threadsafe(self.stop_event.set)
+            except Exception:
+                pass
 
     def refresh_and_build_tree(self) -> Dict[str, Any]:
         self.watched_dir = ensure_watched_desktop_folder()
@@ -1102,6 +1122,7 @@ class ListenerHub:
                     await ws.send(json.dumps(tree_payload, ensure_ascii=False))
                     print(f"[TREE] 响应 {msg_type}，已发送 {self.watched_dir}")
                 elif msg_type in ("open", "play", "stop_play", "exit", "close", "next", "prev", "first", "last", "goto"):
+                    self._record_command(msg_type, data.get("page"))
                     result = await asyncio.to_thread(
                         execute_presentation_action,
                         action=msg_type,
@@ -1131,6 +1152,10 @@ class ListenerHub:
             await asyncio.sleep(2.0)
 
     def start_tcp_fallback_server(self) -> None:
+        if self._tcp_started:
+            return
+        self._tcp_started = True
+
         def serve_tcp() -> None:
             srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -1150,8 +1175,10 @@ class ListenerHub:
                         try:
                             req = json.loads(buf)
                             action = req.get("type") or req.get("action") or buf
+                            self._record_command(action, req.get("page"))
                             res = execute_presentation_action(action, req.get("file_path"), req.get("page"))
                         except Exception:
+                            self._record_command(buf)
                             res = execute_presentation_action(buf)
                         conn.sendall((json.dumps(res, ensure_ascii=False) + "\n").encode("utf-8"))
                 except Exception:
@@ -1162,6 +1189,9 @@ class ListenerHub:
 
     async def run(self) -> None:
         self.loop = asyncio.get_running_loop()
+        self.stop_event = asyncio.Event()
+        self.server_ready = False
+        self.server_error = None
         self.start_tcp_fallback_server()
         info = get_machine_info(self.watched_dir)
         print("=" * 64)
@@ -1175,16 +1205,225 @@ class ListenerHub:
         print(f"[VICREO LISTENER] WebSocket 地址: ws://{info['ip']}:{WS_PORT} (监听 {WS_HOST}:{WS_PORT})")
         print("-" * 64)
         print("[权限提示] 首次使用请在「系统设置 -> 隐私与安全性」中开启：")
-        print("  1. 自动化：允许 ShowAgentMac / 终端 控制 Keynote、Microsoft PowerPoint、System Events")
-        print("  2. 辅助功能：勾选 ShowAgentMac / 终端（确保 PowerPoint 自定义跳页键码兜底生效）")
+        print("  1. 自动化：允许 ShowAgentMac 控制 Keynote、Microsoft PowerPoint、System Events")
+        print("  2. 辅助功能：勾选 ShowAgentMac（确保 PowerPoint 自定义跳页键码兜底生效）")
         print("=" * 64)
-        asyncio.create_task(self.watch_desktop_loop())
-        async with websockets.serve(self.handle_ws, WS_HOST, WS_PORT):
-            await asyncio.Future()
+        watch_task = asyncio.create_task(self.watch_desktop_loop())
+        try:
+            async with websockets.serve(self.handle_ws, WS_HOST, WS_PORT):
+                self.server_ready = True
+                self.server_error = None
+                await self.stop_event.wait()
+        except OSError as exc:
+            self.server_ready = False
+            self.server_error = f"端口 {WS_PORT} 被占用或绑定失败 ({exc.strerror or exc})"
+            print(f"[ERROR] {self.server_error}")
+            await self.stop_event.wait()
+        except Exception as exc:
+            self.server_ready = False
+            self.server_error = str(exc)
+            print(f"[ERROR] 服务启动失败: {exc}")
+            await self.stop_event.wait()
+        finally:
+            self.server_ready = False
+            watch_task.cancel()
+
+
+def get_log_file_path() -> Path:
+    log_dir = Path.home() / "Library" / "Logs"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    return log_dir / "ShowAgentMac.log"
+
+
+def setup_gui_logging() -> Path:
+    log_path = get_log_file_path()
+    try:
+        if log_path.exists() and log_path.stat().st_size > 2 * 1024 * 1024:
+            log_path.write_text("", encoding="utf-8")
+        log_fp = open(log_path, "a", encoding="utf-8", buffering=1)
+        sys.stdout = log_fp
+        sys.stderr = log_fp
+    except Exception:
+        pass
+    return log_path
+
+
+def run_macos_menubar_app(hub: ListenerHub) -> bool:
+    try:
+        import objc
+        from AppKit import (
+            NSApplication,
+            NSApplicationActivationPolicyAccessory,
+            NSImage,
+            NSMenu,
+            NSMenuItem,
+            NSPasteboard,
+            NSPasteboardTypeString,
+            NSStatusBar,
+            NSVariableStatusItemLength,
+        )
+        from Foundation import NSObject
+    except Exception as exc:
+        print(f"[MENUBAR] AppKit 不可用，回退到终端运行模式: {exc}")
+        return False
+
+    log_path = get_log_file_path()
+    if not sys.stdout or not sys.stdout.isatty():
+        setup_gui_logging()
+
+    def start_hub_thread() -> None:
+        def _runner() -> None:
+            try:
+                asyncio.run(hub.run())
+            except Exception as exc:
+                print(f"[HUB] 后台线程异常: {exc}")
+
+        t = threading.Thread(target=_runner, daemon=True)
+        t.start()
+
+    start_hub_thread()
+
+    class ShowAgentMenuDelegate(NSObject):
+        def initWithHub_(self, target_hub: ListenerHub):
+            self = objc.super(ShowAgentMenuDelegate, self).init()
+            if self is None:
+                return None
+            self.hub = target_hub
+            self.copied_tip_until = 0.0
+            return self
+
+        def _add_info_item(self, menu: Any, title: str) -> None:
+            item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(title, None, "")
+            item.setEnabled_(False)
+            menu.addItem_(item)
+
+        def _add_action_item(self, menu: Any, title: str, action: str) -> Any:
+            item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(title, action, "")
+            item.setTarget_(self)
+            menu.addItem_(item)
+            return item
+
+        def menuWillOpen_(self, menu: Any) -> None:
+            menu.removeAllItems()
+            info = get_machine_info(self.hub.watched_dir)
+            addr = f"{info['ip']}:{WS_PORT}"
+
+            if self.hub.server_ready:
+                self._add_info_item(menu, f"● ShowAgentMac 运行中 (端口 {WS_PORT})")
+            elif self.hub.server_error:
+                self._add_info_item(menu, f"✕ {self.hub.server_error}")
+            else:
+                self._add_info_item(menu, "○ 正在启动监听服务...")
+
+            if time.time() < self.copied_tip_until:
+                self._add_action_item(menu, f"✓ 已复制：{addr}", "copyAddress:")
+            else:
+                self._add_action_item(menu, f"连接地址：{addr}（点击复制）", "copyAddress:")
+
+            extra_ips = [ip for ip in info.get("ips", []) if ip != info["ip"]]
+            if extra_ips:
+                self._add_info_item(menu, f"其他可用 IP：{', '.join(extra_ips)}")
+
+            self._add_info_item(menu, f"已连接主控端：{len(self.hub.clients)} 台")
+            self._add_info_item(menu, f"最近指令：{self.hub.last_command_summary}")
+            self._add_info_item(menu, f"系统架构：{info['os']} ({info['arch']})")
+
+            menu.addItem_(NSMenuItem.separatorItem())
+
+            self._add_action_item(menu, f"打开「{self.hub.watched_dir.name}」目录", "openWatchedFolder:")
+            self._add_action_item(menu, "复制连接地址", "copyAddress:")
+
+            menu.addItem_(NSMenuItem.separatorItem())
+
+            perm_item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_("系统权限设置", None, "")
+            perm_submenu = NSMenu.alloc().init()
+            auto_item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+                "打开「自动化」权限（控制 Keynote / PPT）", "openAutomationSettings:", ""
+            )
+            auto_item.setTarget_(self)
+            perm_submenu.addItem_(auto_item)
+
+            acc_item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+                "打开「辅助功能」权限（物理键码兜底）", "openAccessibilitySettings:", ""
+            )
+            acc_item.setTarget_(self)
+            perm_submenu.addItem_(acc_item)
+
+            perm_item.setSubmenu_(perm_submenu)
+            menu.addItem_(perm_item)
+
+            self._add_action_item(menu, "查看运行日志", "openLogFile:")
+
+            menu.addItem_(NSMenuItem.separatorItem())
+            self._add_action_item(menu, "退出 ShowAgentMac", "quitApp:")
+
+        def copyAddress_(self, sender: Any) -> None:
+            info = get_machine_info(self.hub.watched_dir)
+            addr = f"{info['ip']}:{WS_PORT}"
+            pb = NSPasteboard.generalPasteboard()
+            pb.clearContents()
+            pb.setString_forType_(addr, NSPasteboardTypeString)
+            self.copied_tip_until = time.time() + 3.0
+
+        def openWatchedFolder_(self, sender: Any) -> None:
+            self.hub.watched_dir = ensure_watched_desktop_folder()
+            subprocess.Popen(["open", str(self.hub.watched_dir)])
+
+        def openAutomationSettings_(self, sender: Any) -> None:
+            subprocess.Popen(["open", "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation"])
+
+        def openAccessibilitySettings_(self, sender: Any) -> None:
+            subprocess.Popen(["open", "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"])
+
+        def openLogFile_(self, sender: Any) -> None:
+            if not log_path.exists():
+                log_path.touch()
+            subprocess.Popen(["open", str(log_path)])
+
+        def quitApp_(self, sender: Any) -> None:
+            self.hub.request_stop()
+            NSApplication.sharedApplication().terminate_(None)
+
+    app = NSApplication.sharedApplication()
+    app.setActivationPolicy_(NSApplicationActivationPolicyAccessory)
+
+    status_bar = NSStatusBar.systemStatusBar()
+    status_item = status_bar.statusItemWithLength_(NSVariableStatusItemLength)
+    button = status_item.button()
+    if button is not None:
+        icon = NSImage.imageWithSystemSymbolName_accessibilityDescription_(
+            "play.rectangle.fill", "ShowAgentMac"
+        )
+        if icon is None:
+            icon = NSImage.imageWithSystemSymbolName_accessibilityDescription_("display", "ShowAgentMac")
+        if icon is not None:
+            icon.setTemplate_(True)
+            button.setImage_(icon)
+            button.setTitle_("")
+        else:
+            button.setTitle_("ShowAgent")
+        button.setToolTip_("ShowAgentMac · PPT / Keynote 远程播控")
+
+    menu = NSMenu.alloc().init()
+    delegate = ShowAgentMenuDelegate.alloc().initWithHub_(hub)
+    menu.setDelegate_(delegate)
+    status_item.setMenu_(menu)
+
+    # Keep strong references on app object so GC does not collect status_item/delegate
+    app._showagent_status_item = status_item
+    app._showagent_menu = menu
+    app._showagent_delegate = delegate
+
+    app.run()
+    return True
 
 
 if __name__ == "__main__":
     hub = ListenerHub()
+    cli_only = "--cli" in sys.argv
+    if platform.system().lower() == "darwin" and not cli_only:
+        if run_macos_menubar_app(hub):
+            sys.exit(0)
     try:
         asyncio.run(hub.run())
     except KeyboardInterrupt:

@@ -62,7 +62,7 @@ jobs:
       - name: Install build dependencies
         run: |
           python3 -m pip install --upgrade pip
-          python3 -m pip install websockets pyinstaller
+          python3 -m pip install websockets pyinstaller pyobjc-framework-Cocoa
 
       - name: Optional toggle PREFER_KEYCODE_JUMP
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.prefer_keycode_jump == 'true' }}
@@ -85,6 +85,9 @@ jobs:
             --onefile \
             --name ShowAgentMac \
             --collect-all websockets \
+            --hidden-import AppKit \
+            --hidden-import Foundation \
+            --hidden-import objc \
             vicreo_style_listener_mac.py
           file dist/ShowAgentMac
 
@@ -112,17 +115,17 @@ jobs:
              - 按向导完成安装，程序会安装到「应用程序 / ShowAgentMac.app」。
              - 如果仍提示“无法验证开发者”，打开「系统设置 -> 隐私与安全性」拉到底部点击「仍要打开」。
 
-          2. 启动：
+          2. 启动（顶部菜单栏驻留，无终端窗口）：
              - 打开「应用程序」，双击 ShowAgentMac。
-             - 自动弹出终端窗口，直接打印本机局域网 IP（例如 192.168.1.50:8765）和桌面「演讲文件」监听目录。
+             - 程序不会弹出终端窗口、也不会出现在程序坞，而是直接驻留在屏幕**顶部菜单栏右侧**（类似 VICREO Listener）。
+             - 点击顶部菜单栏图标，即可查看运行状态、一键复制本机局域网 IP（例如 192.168.1.50:8765）、打开桌面「演讲文件」目录或安全退出。
              - 若无法启动，可在终端执行一次解除隔离命令：
                xattr -dr com.apple.quarantine /Applications/ShowAgentMac.app
 
           3. 首次运行必须开启的两项系统权限（否则无法控 PPT / Keynote 跳页）：
-             - 系统设置 -> 隐私与安全性 -> 自动化：
-               勾选允许「终端」和/或「ShowAgentMac」控制 Keynote、Microsoft PowerPoint、System Events。
-             - 系统设置 -> 隐私与安全性 -> 辅助功能：
-               点击「+」添加并勾选「终端」（以及 ShowAgentMac），确保 PowerPoint 自定义跳页键码兜底生效。
+             - 点击菜单栏图标 ->「系统权限设置」，或在「系统设置 -> 隐私与安全性」中开启：
+             - 自动化：勾选允许「ShowAgentMac」控制 Keynote、Microsoft PowerPoint、System Events。
+             - 辅助功能：点击「+」添加并勾选「ShowAgentMac」，确保 PowerPoint 自定义跳页键码兜底生效。
 
           4. 主控端连接：
              - 在任意手机 / iPad / 电脑浏览器打开 PPT+Keynote_远程控制.html（已内联样式，纯离线可用）。
@@ -162,7 +165,7 @@ jobs:
       - name: Install build dependencies
         run: |
           python3 -m pip install --upgrade pip
-          python3 -m pip install websockets pyinstaller
+          python3 -m pip install websockets pyinstaller pyobjc-framework-Cocoa
 
       - name: Optional toggle PREFER_KEYCODE_JUMP
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.prefer_keycode_jump == 'true' }}
@@ -185,6 +188,9 @@ jobs:
             --onefile \
             --name ShowAgentMac \
             --collect-all websockets \
+            --hidden-import AppKit \
+            --hidden-import Foundation \
+            --hidden-import objc \
             vicreo_style_listener_mac.py
           file dist/ShowAgentMac
 
@@ -212,17 +218,17 @@ jobs:
              - 按向导完成安装，程序会安装到「应用程序 / ShowAgentMac.app」。
              - 如果仍提示“无法验证开发者”，打开「系统设置 -> 隐私与安全性」拉到底部点击「仍要打开」。
 
-          2. 启动：
+          2. 启动（顶部菜单栏驻留，无终端窗口）：
              - 打开「应用程序」，双击 ShowAgentMac。
-             - 自动弹出终端窗口，直接打印本机局域网 IP（例如 192.168.1.50:8765）和桌面「演讲文件」监听目录。
+             - 程序不会弹出终端窗口、也不会出现在程序坞，而是直接驻留在屏幕**顶部菜单栏右侧**（类似 VICREO Listener）。
+             - 点击顶部菜单栏图标，即可查看运行状态、一键复制本机局域网 IP（例如 192.168.1.50:8765）、打开桌面「演讲文件」目录或安全退出。
              - 若无法启动，可在终端执行一次解除隔离命令：
                xattr -dr com.apple.quarantine /Applications/ShowAgentMac.app
 
           3. 首次运行必须开启的两项系统权限（否则无法控 PPT / Keynote 跳页）：
-             - 系统设置 -> 隐私与安全性 -> 自动化：
-               勾选允许「终端」和/或「ShowAgentMac」控制 Keynote、Microsoft PowerPoint、System Events。
-             - 系统设置 -> 隐私与安全性 -> 辅助功能：
-               点击「+」添加并勾选「终端」（以及 ShowAgentMac），确保 PowerPoint 自定义跳页键码兜底生效。
+             - 点击菜单栏图标 ->「系统权限设置」，或在「系统设置 -> 隐私与安全性」中开启：
+             - 自动化：勾选允许「ShowAgentMac」控制 Keynote、Microsoft PowerPoint、System Events。
+             - 辅助功能：点击「+」添加并勾选「ShowAgentMac」，确保 PowerPoint 自定义跳页键码兜底生效。
 
           4. 主控端连接：
              - 在任意手机 / iPad / 电脑浏览器打开 PPT+Keynote_远程控制.html（已内联样式，纯离线可用）。

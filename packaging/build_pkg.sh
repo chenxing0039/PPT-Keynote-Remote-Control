@@ -39,29 +39,8 @@ echo "[2/4] 组装 ${APP_NAME}.app 应用包..."
 rm -rf "$BUILD_STAGE" "$OUT_APP" "$OUT_PKG"
 mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 
-cp "$OUT_BIN" "$APP_BUNDLE/Contents/MacOS/${APP_NAME}Bin"
-chmod +x "$APP_BUNDLE/Contents/MacOS/${APP_NAME}Bin"
-
-cat > "$APP_BUNDLE/Contents/MacOS/${APP_NAME}Launcher" <<'LAUNCHER_EOF'
-#!/usr/bin/env bash
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-BIN_PATH="$SCRIPT_DIR/ShowAgentMacBin"
-
-# 如果已在交互式终端内直接运行，则直接在当前窗口执行
-if [[ -t 0 && -t 1 ]]; then
-  exec "$BIN_PATH"
-fi
-
-# 从「应用程序」双击启动时，自动拉起终端窗口显示本机真实局域网 IP 与实时日志
-ESCAPED_BIN="${BIN_PATH//\"/\\\"}"
-osascript <<OSA_EOF
-tell application "Terminal"
-    activate
-    do script "clear && \"${ESCAPED_BIN}\""
-end tell
-OSA_EOF
-LAUNCHER_EOF
-chmod +x "$APP_BUNDLE/Contents/MacOS/${APP_NAME}Launcher"
+cp "$OUT_BIN" "$APP_BUNDLE/Contents/MacOS/${APP_NAME}"
+chmod +x "$APP_BUNDLE/Contents/MacOS/${APP_NAME}"
 
 cat > "$APP_BUNDLE/Contents/Info.plist" <<PLIST_EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -73,7 +52,7 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<PLIST_EOF
   <key>CFBundleDisplayName</key>
   <string>${APP_NAME}</string>
   <key>CFBundleExecutable</key>
-  <string>${APP_NAME}Launcher</string>
+  <string>${APP_NAME}</string>
   <key>CFBundleIdentifier</key>
   <string>${BUNDLE_ID}</string>
   <key>CFBundleInfoDictionaryVersion</key>
@@ -88,6 +67,8 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<PLIST_EOF
   <string>${APP_VERSION}</string>
   <key>LSMinimumSystemVersion</key>
   <string>12.0</string>
+  <key>LSUIElement</key>
+  <true/>
   <key>NSHighResolutionCapable</key>
   <true/>
   <key>NSAppleEventsUsageDescription</key>
