@@ -1312,6 +1312,7 @@ class ListenerHub:
         self.last_command_summary: str = "暂无播控指令"
         self.stop_event: Optional[asyncio.Event] = None
         self._tcp_started: bool = False
+        self.active_uploads: Dict[str, Dict[str, Any]] = {}
 
     def _record_command(self, action: Optional[str], page: Optional[int] = None) -> None:
         if not action:
@@ -1325,6 +1326,58 @@ class ListenerHub:
         if self.loop and self.stop_event:
             try:
                 self.loop.call_soon_threadsafe(self.stop_event.set)
+            except Exception:
+                pass
+
+    def _resolve_upload_dest(
+        self,
+        filename: str,
+        subfolder: Optional[str] = None,
+        conflict_mode: str = "rename",
+    ) -> Tuple[Optional[Path], Optional[str]]:
+        safe_name = Path(str(filename or "")).name.strip()
+        if not safe_name or safe_name in (".", "..") or is_temp_or_hidden_name(safe_name):
+            return None, "文件名不合法"
+        # Strip characters invalid on Windows/macOS
+        safe_name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", safe_name)
+
+        base_dir = ensure_watched_desktop_folder().resolve()
+        target_dir = base_dir
+        if subfolder:
+            rel_parts = [p for p in re.split(r"[\\/]+", str(subfolder).strip()) if p and p not in (".", "..")]
+            if rel_parts:
+                candidate = (base_dir / Path(*rel_parts)).resolve()
+                try:
+                    if os.path.commonpath([str(base_dir), str(candidate)]) == str(base_dir):
+                        target_dir = candidate
+                except Exception:
+                    return None, "目标子目录路径无效"
+        target_dir.mkdir(parents=True, exist_ok=True)
+
+        dest = target_dir / safe_name
+        if dest.exists() and conflict_mode != "overwrite":
+            stem = dest.stem
+            suffix = dest.suffix
+            idx = 1
+            while dest.exists() and idx < 1000:
+                dest = target_dir / f"{stem}_{idx}{suffix}"
+                idx += 1
+        return dest, None
+
+    def _cleanup_upload(self, transfer_id: str, remove_part: bool = True) -> None:
+        info = self.active_uploads.pop(transfer_id, None)
+        if not info:
+            return
+        fp = info.get("fp")
+        if fp:
+            try:
+                fp.close()
+            except Exception:
+                pass
+        part_path = info.get("part_path")
+        if remove_part and part_path and Path(part_path).exists():
+            try:
+                Path(part_path).unlink()
             except Exception:
                 pass
 
@@ -1380,6 +1433,133 @@ class ListenerHub:
                     tree_payload = await asyncio.to_thread(self.refresh_and_build_tree)
                     await ws.send(json.dumps(tree_payload, ensure_ascii=False))
                     print(f"[TREE] 响应 {msg_type}，已发送 {self.watched_dir}")
+                elif msg_type == "upload_start":
+                    transfer_id = str(data.get("transfer_id") or "")
+                    filename = str(data.get("filename") or "")
+                    subfolder = data.get("subfolder")
+                    conflict_mode = str(data.get("conflict_mode") or "rename")
+                    expected_size = int(data.get("size") or 0)
+                    dest, err = self._resolve_upload_dest(filename, subfolder, conflict_mode)
+                    if not transfer_id or err or dest is None:
+                        await ws.send(json.dumps({
+                            "type": "upload_ack",
+                            "ok": False,
+                            "stage": "start",
+                            "transfer_id": transfer_id,
+                            "message": err or "缺少 transfer_id",
+                        }, ensure_ascii=False))
+                        continue
+                    self._cleanup_upload(transfer_id, remove_part=True)
+                    part_path = dest.parent / f".upload_{re.sub(r'[^A-Za-z0-9_-]', '_', transfer_id)}.part"
+                    try:
+                        fp = open(part_path, "wb")
+                        self.active_uploads[transfer_id] = {
+                            "ws": ws,
+                            "fp": fp,
+                            "part_path": part_path,
+                            "dest_path": dest,
+                            "expected_size": expected_size,
+                            "received_bytes": 0,
+                        }
+                        print(f"[UPLOAD] 开始接收文件: {dest.name} ({expected_size} bytes) -> {dest.parent}")
+                        await ws.send(json.dumps({
+                            "type": "upload_ack",
+                            "ok": True,
+                            "stage": "start",
+                            "transfer_id": transfer_id,
+                            "file_name": dest.name,
+                        }, ensure_ascii=False))
+                    except Exception as exc:
+                        await ws.send(json.dumps({
+                            "type": "upload_ack",
+                            "ok": False,
+                            "stage": "start",
+                            "transfer_id": transfer_id,
+                            "message": f"创建临时文件失败: {exc}",
+                        }, ensure_ascii=False))
+                elif msg_type == "upload_chunk":
+                    import base64
+                    transfer_id = str(data.get("transfer_id") or "")
+                    uinfo = self.active_uploads.get(transfer_id)
+                    if not uinfo:
+                        await ws.send(json.dumps({
+                            "type": "upload_ack",
+                            "ok": False,
+                            "stage": "chunk",
+                            "transfer_id": transfer_id,
+                            "message": "传输会话不存在或已过期",
+                        }, ensure_ascii=False))
+                        continue
+                    try:
+                        raw_bytes = base64.b64decode(data.get("data") or "")
+                        uinfo["fp"].write(raw_bytes)
+                        uinfo["received_bytes"] += len(raw_bytes)
+                        await ws.send(json.dumps({
+                            "type": "upload_ack",
+                            "ok": True,
+                            "stage": "chunk",
+                            "transfer_id": transfer_id,
+                            "index": int(data.get("index") or 0),
+                            "received_bytes": uinfo["received_bytes"],
+                        }, ensure_ascii=False))
+                    except Exception as exc:
+                        self._cleanup_upload(transfer_id, remove_part=True)
+                        await ws.send(json.dumps({
+                            "type": "upload_ack",
+                            "ok": False,
+                            "stage": "chunk",
+                            "transfer_id": transfer_id,
+                            "message": f"写入分片失败: {exc}",
+                        }, ensure_ascii=False))
+                elif msg_type == "upload_finish":
+                    transfer_id = str(data.get("transfer_id") or "")
+                    uinfo = self.active_uploads.get(transfer_id)
+                    if not uinfo:
+                        await ws.send(json.dumps({
+                            "type": "upload_ack",
+                            "ok": False,
+                            "stage": "finish",
+                            "transfer_id": transfer_id,
+                            "message": "传输会话不存在",
+                        }, ensure_ascii=False))
+                        continue
+                    dest = Path(uinfo["dest_path"])
+                    part_path = Path(uinfo["part_path"])
+                    expected_size = int(uinfo.get("expected_size") or 0)
+                    received_bytes = int(uinfo.get("received_bytes") or 0)
+                    try:
+                        uinfo["fp"].flush()
+                        uinfo["fp"].close()
+                        uinfo["fp"] = None
+                        if expected_size > 0 and received_bytes != expected_size:
+                            raise ValueError(f"文件大小校验不一致 ({received_bytes}/{expected_size})")
+                        os.replace(str(part_path), str(dest))
+                        self.active_uploads.pop(transfer_id, None)
+                        self.last_command_summary = f"接收文件: {dest.name} ({time.strftime('%H:%M:%S')})"
+                        print(f"[UPLOAD] 接收完成: {dest} ({received_bytes} bytes)")
+                        await ws.send(json.dumps({
+                            "type": "upload_ack",
+                            "ok": True,
+                            "stage": "finish",
+                            "transfer_id": transfer_id,
+                            "file_name": dest.name,
+                            "file_path": str(dest),
+                            "received_bytes": received_bytes,
+                        }, ensure_ascii=False))
+                        tree_payload = await asyncio.to_thread(self.refresh_and_build_tree)
+                        await self.broadcast(tree_payload)
+                    except Exception as exc:
+                        self._cleanup_upload(transfer_id, remove_part=True)
+                        await ws.send(json.dumps({
+                            "type": "upload_ack",
+                            "ok": False,
+                            "stage": "finish",
+                            "transfer_id": transfer_id,
+                            "message": f"保存文件失败: {exc}",
+                        }, ensure_ascii=False))
+                elif msg_type == "upload_cancel":
+                    transfer_id = str(data.get("transfer_id") or "")
+                    self._cleanup_upload(transfer_id, remove_part=True)
                 elif msg_type in ("open", "play", "stop_play", "exit", "close", "next", "prev", "first", "last", "goto"):
                     self._record_command(msg_type, data.get("page"))
                     result = await asyncio.to_thread(
@@ -1398,6 +1578,8 @@ class ListenerHub:
         except Exception as exc:
             print(f"[WS] 连接结束: {exc}")
         finally:
+            for tid in [k for k, v in self.active_uploads.items() if v.get("ws") is ws]:
+                self._cleanup_upload(tid, remove_part=True)
             self.clients.discard(ws)
 
     async def watch_desktop_loop(self) -> None:
@@ -1469,7 +1651,7 @@ class ListenerHub:
         print("=" * 64)
         watch_task = asyncio.create_task(self.watch_desktop_loop())
         try:
-            async with websockets.serve(self.handle_ws, WS_HOST, WS_PORT):
+            async with websockets.serve(self.handle_ws, WS_HOST, WS_PORT, max_size=4 * 1024 * 1024):
                 self.server_ready = True
                 self.server_error = None
                 await self.stop_event.wait()

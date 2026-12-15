@@ -211,6 +211,15 @@
     <div class="flex items-center gap-1.5 sm:gap-2.5 text-[11px] sm:text-xs shrink-0">
       <button
         type="button"
+        onclick="openFileTransferModal()"
+        title="直接向已连接的受控端机器发送 PPT / Keynote / PDF 文件"
+        class="px-2 sm:px-3 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/45 text-emerald-200 font-medium transition whitespace-nowrap"
+      >
+        📤 发送文件
+      </button>
+
+      <button
+        type="button"
         onclick="openAddMachineModal()"
         class="px-2 sm:px-3 py-1 rounded-lg bg-[#16192e] hover:bg-sky-500/20 border border-sky-400/40 text-sky-200 font-medium transition whitespace-nowrap"
       >
@@ -227,7 +236,7 @@
       </button>
 
       <div class="flex items-center gap-1.5 bg-[#121426] border border-indigo-400/30 rounded-lg px-2 sm:px-2.5 py-1">
-        <span class="text-slate-300 hidden xs:inline">编辑锁定</span>
+        <span class="text-slate-300 hidden xs:inline">演播锁定</span>
         <span class="text-slate-300 xs:hidden">锁定</span>
         <button
           id="lockToggleBtn"
@@ -236,7 +245,7 @@
           aria-checked="false"
           onclick="toggleEditLock()"
           class="relative w-7 sm:w-8 h-4 rounded-full bg-slate-700/90 border border-slate-600 transition-colors focus:outline-none"
-          title="开启后锁定快捷按钮顺序、属性与文件绑定关系，防止演出误触"
+          title="开启后锁定快捷按钮与「关闭文件」高危操作，防止演出误触"
         >
           <span
             id="lockToggleKnob"
@@ -290,6 +299,7 @@
           />
           <span class="text-slate-200">同步翻页</span>
           <span id="syncFlipBadge" class="font-mono text-sky-300">开</span>
+          <span id="syncOnlineRatioPill" class="hidden sm:inline font-mono text-[10px] text-slate-400"></span>
         </label>
       </div>
     </section>
@@ -344,7 +354,7 @@
           <div id="fileTreeContainer" class="mt-1 sm:mt-1.5 flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-0.5 text-[10px] sm:text-xs"></div>
 
           <div class="hidden sm:flex mt-1.5 pt-1.5 border-t border-slate-800/90 text-[10px] text-slate-400 items-center justify-between shrink-0">
-            <span class="truncate">点选或拖入右侧键帽</span>
+            <span class="truncate">点选/拖入键帽 · 拖文件到机器可直传</span>
             <span id="wsRxCounterLabel" class="font-mono text-sky-400/80 shrink-0">已收包: 0</span>
           </div>
         </section>
@@ -364,26 +374,46 @@
             </div>
           </div>
 
-          <div class="relative flex-1 min-h-[76px] flex items-center justify-center overflow-hidden rounded-lg">
+          <!-- 演播计时器条 -->
+          <div class="relative z-10 flex items-center justify-between gap-1.5 px-2 py-1 rounded-lg bg-[#0b0d18]/80 border border-slate-800/90 text-[10px] sm:text-xs shrink-0">
+            <div class="flex items-center gap-1.5">
+              <span class="text-slate-400">⏱</span>
+              <span id="stageTimerDisplay" class="font-mono font-bold text-slate-100 tabular-nums">00:00</span>
+              <span id="stageTimerModeLabel" class="hidden sm:inline text-[9px] text-slate-500 font-mono">正计时</span>
+            </div>
+            <div class="flex items-center gap-1">
+              <button type="button" id="stageTimerToggleBtn" onclick="toggleStageTimer()" class="px-1.5 py-0.5 rounded bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-sky-200 text-[10px] font-semibold">开始</button>
+              <button type="button" onclick="resetStageTimer(0)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-[10px]">重置</button>
+              <button type="button" onclick="resetStageTimer(15 * 60)" class="hidden md:inline-block px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-200/80 text-[10px]" title="15分钟倒计时">15m</button>
+              <button type="button" onclick="resetStageTimer(30 * 60)" class="hidden md:inline-block px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-200/80 text-[10px]" title="30分钟倒计时">30m</button>
+            </div>
+          </div>
+
+          <div class="relative flex-1 min-h-[96px] flex items-center justify-center overflow-hidden rounded-lg">
             <canvas id="particleHudCanvas" class="absolute inset-0 w-full h-full block"></canvas>
 
-            <div class="relative z-10 pointer-events-none flex flex-col items-center text-center px-2.5 py-1 rounded-xl bg-[#0b0d18]/50 backdrop-blur-[1px]">
-              <div
-                id="hudCenterBadge"
-                class="w-7 h-7 sm:w-10 sm:h-10 rounded-xl border border-sky-400/60 bg-[#12162b]/90 shadow-[0_0_18px_rgba(56,189,248,0.32)] flex items-center justify-center mb-0.5 sm:mb-1 transition-all"
-              >
-                <svg id="hudCenterIcon" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-300 ml-0.5" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M8 5.5v13l11-6.5-11-6.5z" />
-                </svg>
+            <div class="relative z-10 pointer-events-none flex flex-col items-center text-center px-4 py-2 rounded-2xl bg-[#0b0d18]/65 backdrop-blur-[2px] border border-slate-700/40 min-w-[180px] sm:min-w-[230px]">
+              <div class="flex items-center gap-2 mb-1">
+                <div
+                  id="hudCenterBadge"
+                  class="w-6 h-6 sm:w-8 sm:h-8 rounded-lg border border-sky-400/60 bg-[#12162b]/90 shadow-[0_0_18px_rgba(56,189,248,0.32)] flex items-center justify-center transition-all"
+                >
+                  <svg id="hudCenterIcon" class="w-3 h-3 sm:w-3.5 sm:h-3.5 text-sky-300 ml-0.5" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M8 5.5v13l11-6.5-11-6.5z" />
+                  </svg>
+                </div>
+                <span class="font-hud text-[9px] sm:text-[10px] tracking-[0.16em] text-slate-300 uppercase">
+                  LIVE STAGE
+                </span>
               </div>
-              <div class="font-hud text-[7px] sm:text-[8px] tracking-[0.16em] text-slate-400 uppercase hidden md:block">
-                PRESENTATION CONTROL
+              <div id="centerBigPageReadout" class="font-mono text-3xl sm:text-5xl font-extrabold tracking-tight text-white tabular-nums leading-none drop-shadow-[0_2px_12px_rgba(56,189,248,0.35)]">
+                -- <span class="text-slate-500 text-xl sm:text-3xl">/ --</span>
               </div>
-              <div class="text-[10px] sm:text-xs font-bold tracking-[0.12em] text-white leading-tight">
-                演示控制
+              <div class="w-full h-1.5 rounded-full bg-slate-800/90 overflow-hidden mt-2">
+                <div id="centerSlideProgressBar" class="h-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-200" style="width: 0%"></div>
               </div>
-              <div class="font-hud text-[7px] sm:text-[8px] tracking-[0.18em] text-sky-300/80 leading-tight">
-                DIRECT LAN CONTROL
+              <div id="centerSubFileLabel" class="mt-1.5 text-[10px] sm:text-xs text-slate-300 truncate max-w-[210px] sm:max-w-[280px]">
+                未选择演示文稿
               </div>
             </div>
           </div>
@@ -416,12 +446,12 @@
       </div>
 
       <section aria-label="底部统一播控区" class="shrink-0 hud-panel rounded-lg sm:rounded-xl p-1.5 sm:p-2.5 space-y-1.5 sm:space-y-2 border-amber-400/30">
-        <div class="flex items-center justify-evenly gap-1.5 sm:gap-3 pb-1 sm:pb-1.5 border-b border-slate-800/90 overflow-x-auto no-scrollbar">
+        <div class="flex items-center justify-between gap-1.5 sm:gap-3 pb-1 sm:pb-1.5 border-b border-slate-800/90 overflow-x-auto no-scrollbar">
           <button
             type="button"
             onclick="goFirstSlide()"
-            class="console-action-btn px-2.5 sm:px-4 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-semibold text-amber-200 hover:border-amber-400/75 whitespace-nowrap shrink-0"
-            title="回到第 1 页"
+            class="console-action-btn px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-semibold text-amber-200 hover:border-amber-400/75 whitespace-nowrap shrink-0"
+            title="回到第 1 页 (Home)"
           >
             ⏮ 首页
           </button>
@@ -429,7 +459,8 @@
           <button
             type="button"
             onclick="changeSlide(-1)"
-            class="console-action-btn px-2.5 sm:px-4 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-semibold text-sky-200 hover:border-sky-400/75 whitespace-nowrap shrink-0"
+            class="console-action-btn flex-1 max-w-[180px] px-3 sm:px-6 py-1.5 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-bold text-sky-200 border-sky-400/40 bg-sky-500/10 hover:bg-sky-500/20 hover:border-sky-400/80 whitespace-nowrap"
+            title="上一页 (← / PageUp)"
           >
             ◀ 上一页
           </button>
@@ -445,14 +476,14 @@
               全部联动
             </button>
 
-            <div class="flex items-center gap-1.5 bg-[#0b0d18] border border-sky-400/35 rounded-lg sm:rounded-xl px-2.5 sm:px-3.5 py-1">
+            <div class="flex items-center gap-1.5 bg-[#0b0d18] border border-sky-400/35 rounded-lg sm:rounded-xl px-2.5 sm:px-3.5 py-1.5">
               <span class="text-[10px] text-slate-400 hidden sm:inline">页码</span>
               <span id="livePageIndicator" class="text-[11px] sm:text-sm font-bold font-mono text-sky-300 tabular-nums whitespace-nowrap">
                 -- / --
               </span>
             </div>
 
-            <div class="flex items-center gap-1.5 bg-[#0b0d18] border border-indigo-400/35 rounded-lg sm:rounded-xl px-1.5 sm:px-2.5 py-0.5 sm:py-1">
+            <div class="flex items-center gap-1.5 bg-[#0b0d18] border border-indigo-400/35 rounded-lg sm:rounded-xl px-1.5 sm:px-2.5 py-1">
               <input
                 id="jumpPageInput"
                 type="number"
@@ -474,7 +505,8 @@
           <button
             type="button"
             onclick="changeSlide(1)"
-            class="console-action-btn px-2.5 sm:px-4 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-semibold text-sky-200 hover:border-sky-400/75 whitespace-nowrap shrink-0"
+            class="console-action-btn flex-1 max-w-[180px] px-3 sm:px-6 py-1.5 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-bold text-sky-100 border-sky-400/50 bg-sky-500/20 hover:bg-sky-500/30 hover:border-sky-300 whitespace-nowrap"
+            title="下一页 (→ / 空格 / PageDown)"
           >
             下一页 ▶
           </button>
@@ -482,14 +514,14 @@
           <button
             type="button"
             onclick="goLastSlide()"
-            class="console-action-btn px-2.5 sm:px-4 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-semibold text-amber-200 hover:border-amber-400/75 whitespace-nowrap shrink-0"
-            title="跳转到最后一页"
+            class="console-action-btn px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-semibold text-amber-200 hover:border-amber-400/75 whitespace-nowrap shrink-0"
+            title="跳转到最后一页 (End)"
           >
             末页 ⏭
           </button>
         </div>
 
-        <div class="grid grid-cols-4 gap-2 sm:gap-3">
+        <div class="grid grid-cols-4 sm:grid-cols-5 gap-2 sm:gap-3">
           <button
             type="button"
             onclick="runConsoleCommand('open')"
@@ -518,12 +550,25 @@
           </button>
 
           <button
+            id="btnCloseDeckSafe"
             type="button"
             onclick="runConsoleCommand('close')"
-            class="console-action-btn py-1.5 sm:py-2 px-1 sm:px-3 rounded-lg sm:rounded-xl text-[10px] sm:text-sm font-semibold text-rose-200 hover:border-rose-400/80 flex items-center justify-center gap-1 sm:gap-1.5"
+            class="console-action-btn py-1.5 sm:py-2 px-1 sm:px-3 rounded-lg sm:rounded-xl text-[10px] sm:text-sm font-semibold text-rose-200/90 hover:border-rose-400/80 flex items-center justify-center gap-1 sm:gap-1.5"
+            title="演播锁定开启时禁止误触关闭"
           >
             <span>✕</span>
             <span>关闭文件</span>
+          </button>
+
+          <button
+            id="kbShortcutToggleBtn"
+            type="button"
+            onclick="toggleKeyboardShortcuts()"
+            class="hidden sm:flex console-action-btn py-1.5 sm:py-2 px-2 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-semibold text-indigo-200 border-indigo-400/40 bg-indigo-500/15 hover:bg-indigo-500/25 items-center justify-center gap-1"
+            title="开启后可用键盘方向键/空格翻页"
+          >
+            <span>⌨</span>
+            <span id="kbShortcutLabel">键盘翻页: 开</span>
           </button>
         </div>
       </section>
@@ -807,6 +852,69 @@
           <button type="button" onclick="closeLanScannerModal(); openAddMachineModal();" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/45 text-amber-200 font-semibold">改用手动输 IP</button>
         </div>
         <button type="button" onclick="closeLanScannerModal()" class="px-4 py-1.5 rounded-xl font-semibold bg-indigo-500 hover:bg-indigo-400 text-white">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 直连发送文件到受控端机器弹窗 -->
+  <div id="fileTransferModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm p-3 flex items-center justify-center">
+    <div class="w-full max-w-xl rounded-2xl bg-[#121426] border border-emerald-400/45 shadow-2xl overflow-hidden flex flex-col max-h-[90dvh] text-xs">
+      <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold text-white">向受控端机器发送演示文件</h3>
+          <p class="text-[11px] text-slate-400">通过局域网 WebSocket 分片直传至目标机器桌面「演讲文件」目录，支持多机同时分发</p>
+        </div>
+        <button type="button" onclick="closeFileTransferModal()" class="text-slate-400 hover:text-white px-2 py-1">✕</button>
+      </div>
+
+      <div class="p-4 space-y-3 overflow-y-auto">
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="text-slate-200 font-semibold">1. 选择接收机器（可多选）</label>
+            <button type="button" onclick="selectAllOnlineTransferMachines()" class="text-[11px] text-sky-300 hover:text-sky-200">全选在线机器</button>
+          </div>
+          <div id="transferMachineTargets" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-32 overflow-y-auto rounded-xl bg-[#090b14] border border-slate-800 p-2"></div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-slate-300 mb-1">目标子文件夹（可选，留空放根目录）</label>
+            <input id="transferSubfolderInput" type="text" placeholder="例如：1号下午" class="w-full rounded-xl bg-[#090b14] border border-slate-700 px-3 py-1.5 text-white focus:outline-none focus:border-emerald-400" />
+          </div>
+          <div>
+            <label class="block text-slate-300 mb-1">同名文件处理</label>
+            <select id="transferConflictSelect" class="w-full rounded-xl bg-[#090b14] border border-slate-700 px-3 py-1.5 text-white focus:outline-none focus:border-emerald-400">
+              <option value="rename">自动重命名（如 报告_1.pptx）</option>
+              <option value="overwrite">直接覆盖原文件</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-slate-200 font-semibold mb-1.5">2. 选择或拖入要发送的文件</label>
+          <div
+            id="transferDropZone"
+            ondragover="event.preventDefault(); this.classList.add('border-emerald-400','bg-emerald-500/10')"
+            ondragleave="this.classList.remove('border-emerald-400','bg-emerald-500/10')"
+            ondrop="handleTransferModalDrop(event)"
+            onclick="document.getElementById('transferFileInput').click()"
+            class="rounded-xl border-2 border-dashed border-slate-700 hover:border-emerald-400/70 bg-[#090b14] p-4 text-center cursor-pointer transition"
+          >
+            <input id="transferFileInput" type="file" multiple class="hidden" onchange="handleTransferFilePicked(event)" />
+            <div class="text-emerald-300 font-semibold">点击选择文件，或将 PPT / Keynote / PDF 拖到此处</div>
+            <div class="text-[11px] text-slate-400 mt-1" id="transferPickedSummary">尚未选择文件（支持多选）</div>
+          </div>
+        </div>
+
+        <div id="transferProgressList" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+      </div>
+
+      <div class="px-4 py-3 border-t border-slate-800 flex items-center justify-between bg-[#0d0f1c]">
+        <span class="text-[11px] text-slate-400" id="transferOverallStatus">就绪</span>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeFileTransferModal()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300">关闭</button>
+          <button id="btnStartFileTransfer" type="button" onclick="startFileTransferBatch()" class="px-4 py-1.5 rounded-xl font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition">开始发送</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1188,6 +1296,11 @@
         return;
       }
 
+      if (msg.type === 'upload_ack') {
+        handleIncomingUploadAck(msg);
+        return;
+      }
+
       if (msg.type === 'ack' && msg.ok === false) {
         showToast(msg.message || '受控机执行失败', 'rose');
       }
@@ -1545,6 +1658,7 @@
       const btn = document.getElementById('lockToggleBtn');
       const knob = document.getElementById('lockToggleKnob');
       const label = document.getElementById('lockStatusLabel');
+      const closeBtn = document.getElementById('btnCloseDeckSafe');
 
       btn.setAttribute('aria-checked', String(state.editLocked));
       if (state.editLocked) {
@@ -1552,13 +1666,15 @@
         knob.classList.add('translate-x-3', 'sm:translate-x-3.5');
         label.textContent = '开';
         label.className = 'font-mono text-amber-300 font-bold';
-        showToast('编辑锁定已开启：按钮顺序、颜色、名称与绑定关系已保护', 'amber');
+        if (closeBtn) closeBtn.classList.add('opacity-45', 'cursor-not-allowed');
+        showToast('演播锁定已开启：快捷按钮与「关闭文件」已受保护', 'amber');
       } else {
         btn.classList.remove('bg-amber-500/40', 'border-amber-400');
         knob.classList.remove('translate-x-3', 'sm:translate-x-3.5');
         label.textContent = '关';
         label.className = 'font-mono text-slate-400';
-        showToast('编辑锁定已解除：可调整按钮属性、颜色与排列顺序');
+        if (closeBtn) closeBtn.classList.remove('opacity-45', 'cursor-not-allowed');
+        showToast('演播锁定已解除：可调整按钮属性与关闭文件');
       }
       renderKeycapButtons();
     }
@@ -1703,17 +1819,25 @@
         const treeHtml = renderFolderNodes(machine, machine.folders, 0, query);
         if (query && !treeHtml) return '';
         return `
-          <div class="rounded-lg bg-[#0b0d18]/90 border border-indigo-400/25 overflow-hidden">
+          <div
+            class="rounded-lg bg-[#0b0d18]/90 border border-indigo-400/25 overflow-hidden transition-colors"
+            ondragover="if(event.dataTransfer && Array.from(event.dataTransfer.types || []).includes('Files')){ event.preventDefault(); this.classList.add('border-emerald-400','bg-emerald-500/5'); }"
+            ondragleave="this.classList.remove('border-emerald-400','bg-emerald-500/5')"
+            ondrop="handleFileDropOnMachine(event, '${machine.id}', this)"
+          >
             <div class="px-2 py-1 bg-[#16192e] border-b border-slate-800/90 flex items-center justify-between gap-1">
               <div class="flex items-center gap-1 min-w-0">
                 <span class="w-1.5 h-1.5 rounded-full ${machine.online ? 'bg-emerald-400' : 'bg-rose-400/80'} shrink-0"></span>
                 <span class="font-bold text-white truncate">${escapeHtml(machine.name)}</span>
                 <span class="hidden md:inline text-[9px] text-slate-400 font-mono">(${escapeHtml(machine.software)})</span>
               </div>
-              <span class="text-[9px] ${machine.online ? 'text-emerald-300' : 'text-slate-500'} shrink-0">${machine.online ? '在线' : '离线'}</span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${machine.online ? `<button type="button" onclick="openFileTransferModal('${machine.id}')" class="px-1.5 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/40 text-[9px] text-emerald-200 font-medium" title="向此机器发送文件">📤 传文件</button>` : ''}
+                <span class="text-[9px] ${machine.online ? 'text-emerald-300' : 'text-slate-500'}">${machine.online ? '在线' : '离线'}</span>
+              </div>
             </div>
             <div class="p-1 space-y-0.5">
-              ${treeHtml || `<div class="text-slate-500 text-center py-2">${machine.online ? '桌面目录暂无 PPT/Keynote 文件' : '等待终端上线'}</div>`}
+              ${treeHtml || `<div class="text-slate-500 text-center py-2">${machine.online ? '桌面目录暂无文件（可拖入文件直传）' : '等待终端上线'}</div>`}
             </div>
           </div>
         `;
@@ -2293,6 +2417,16 @@
         return;
       }
 
+      if (action === 'close') {
+        if (state.editLocked) {
+          showToast('演播锁定已开启，已阻止关闭文件（如需关闭请先关闭右上角锁定）', 'amber');
+          return;
+        }
+        if (!window.confirm('确认关闭当前演示文稿？若正在全屏放映将会退出！')) {
+          return;
+        }
+      }
+
       const backendAction = action === 'exit' ? 'stop_play' : action;
       const sent = emitPlaybackCommand(bindings, backendAction);
 
@@ -2452,6 +2586,20 @@
       const prefix = bindings.length > 1 && state.pageControlTargetIndex === -1 ? '主 ' : '';
       indicator.textContent = `${prefix}${curStr} / ${totStr}`;
       input.max = activeRef.pages > 0 ? activeRef.pages : 9999;
+
+      const bigReadout = document.getElementById('centerBigPageReadout');
+      const progressBar = document.getElementById('centerSlideProgressBar');
+      const subFileLabel = document.getElementById('centerSubFileLabel');
+      if (bigReadout) {
+        bigReadout.innerHTML = `${curStr} <span class="text-slate-500 text-xl sm:text-3xl">/ ${totStr}</span>`;
+      }
+      if (progressBar) {
+        const pct = activeRef.pages > 0 ? Math.min(100, Math.max(0, Math.round((activeRef.currentPage / activeRef.pages) * 100))) : 0;
+        progressBar.style.width = `${pct}%`;
+      }
+      if (subFileLabel) {
+        subFileLabel.textContent = activeRef.fileName || activeRef.path || '未选择演示文稿';
+      }
     }
 
     function hasAnyPlayingFile() {
@@ -2472,6 +2620,29 @@
       const bindings = getCurrentBindings();
       const isBundle = bindings.length > 1;
       const { hasDesync, desyncIndices } = checkBindingDesync(bindings);
+
+      const totalMachines = state.machines.length;
+      const onlineMachines = state.machines.filter(m => m.online).length;
+      const syncRatioPill = document.getElementById('syncOnlineRatioPill');
+      if (syncRatioPill) {
+        if (state.syncFlip && totalMachines > 0) {
+          syncRatioPill.textContent = `(${onlineMachines}/${totalMachines}在线)`;
+          syncRatioPill.className = onlineMachines < totalMachines
+            ? 'hidden sm:inline font-mono text-[10px] text-amber-300'
+            : 'hidden sm:inline font-mono text-[10px] text-emerald-300';
+        } else {
+          syncRatioPill.textContent = '';
+        }
+      }
+
+      if (!bindings.length) {
+        const bigReadout = document.getElementById('centerBigPageReadout');
+        const progressBar = document.getElementById('centerSlideProgressBar');
+        const subFileLabel = document.getElementById('centerSubFileLabel');
+        if (bigReadout) bigReadout.innerHTML = `-- <span class="text-slate-500 text-xl sm:text-3xl">/ --</span>`;
+        if (progressBar) progressBar.style.width = '0%';
+        if (subFileLabel) subFileLabel.textContent = '未选择演示文稿';
+      }
 
       const globalBadge = document.getElementById('globalPlayBadge');
       if (isPlaying) {
@@ -3431,6 +3602,388 @@
       showToast(`已更新默认 WS 端口为 ${port} 并重新探测`);
     }
 
+    // ==================== 演播计时器 ====================
+    const stageTimerState = {
+      running: false,
+      countdownSeconds: 0, // 0 = 正计时, >0 = 倒计时模式
+      elapsedOrRemaining: 0,
+      intervalId: null,
+    };
+
+    function formatTimerMMSS(sec) {
+      const absSec = Math.max(0, Math.floor(Math.abs(sec)));
+      const m = Math.floor(absSec / 60);
+      const s = absSec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function renderStageTimer() {
+      const disp = document.getElementById('stageTimerDisplay');
+      const modeLbl = document.getElementById('stageTimerModeLabel');
+      const toggleBtn = document.getElementById('stageTimerToggleBtn');
+      if (!disp) return;
+      disp.textContent = formatTimerMMSS(stageTimerState.elapsedOrRemaining);
+      if (stageTimerState.countdownSeconds > 0) {
+        if (modeLbl) modeLbl.textContent = '倒计时';
+        if (stageTimerState.elapsedOrRemaining <= 60 && stageTimerState.running) {
+          disp.className = 'font-mono font-bold text-rose-400 tabular-nums animate-pulse';
+        } else if (stageTimerState.elapsedOrRemaining <= 180) {
+          disp.className = 'font-mono font-bold text-amber-300 tabular-nums';
+        } else {
+          disp.className = 'font-mono font-bold text-emerald-300 tabular-nums';
+        }
+      } else {
+        if (modeLbl) modeLbl.textContent = '正计时';
+        disp.className = 'font-mono font-bold text-slate-100 tabular-nums';
+      }
+      if (toggleBtn) {
+        toggleBtn.textContent = stageTimerState.running ? '暂停' : '开始';
+      }
+    }
+
+    function toggleStageTimer() {
+      if (stageTimerState.running) {
+        stageTimerState.running = false;
+        clearInterval(stageTimerState.intervalId);
+        stageTimerState.intervalId = null;
+      } else {
+        stageTimerState.running = true;
+        stageTimerState.intervalId = setInterval(() => {
+          if (stageTimerState.countdownSeconds > 0) {
+            if (stageTimerState.elapsedOrRemaining > 0) {
+              stageTimerState.elapsedOrRemaining -= 1;
+            } else {
+              stageTimerState.running = false;
+              clearInterval(stageTimerState.intervalId);
+              stageTimerState.intervalId = null;
+              showToast('⏱ 演讲倒计时结束！', 'amber');
+            }
+          } else {
+            stageTimerState.elapsedOrRemaining += 1;
+          }
+          renderStageTimer();
+        }, 1000);
+      }
+      renderStageTimer();
+    }
+
+    function resetStageTimer(countdownSec = 0) {
+      stageTimerState.running = false;
+      if (stageTimerState.intervalId) {
+        clearInterval(stageTimerState.intervalId);
+        stageTimerState.intervalId = null;
+      }
+      stageTimerState.countdownSeconds = countdownSec;
+      stageTimerState.elapsedOrRemaining = countdownSec;
+      renderStageTimer();
+    }
+
+    // ==================== 键盘翻页快捷键 ====================
+    let keyboardShortcutsEnabled = true;
+
+    function toggleKeyboardShortcuts() {
+      keyboardShortcutsEnabled = !keyboardShortcutsEnabled;
+      const lbl = document.getElementById('kbShortcutLabel');
+      const btn = document.getElementById('kbShortcutToggleBtn');
+      if (lbl) lbl.textContent = keyboardShortcutsEnabled ? '键盘翻页: 开' : '键盘翻页: 关';
+      if (btn) {
+        btn.className = keyboardShortcutsEnabled
+          ? 'hidden sm:flex console-action-btn py-1.5 sm:py-2 px-2 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-semibold text-indigo-200 border-indigo-400/40 bg-indigo-500/15 hover:bg-indigo-500/25 items-center justify-center gap-1'
+          : 'hidden sm:flex console-action-btn py-1.5 sm:py-2 px-2 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-semibold text-slate-400 border-slate-700 bg-slate-900/60 hover:bg-slate-800 items-center justify-center gap-1';
+      }
+      showToast(keyboardShortcutsEnabled ? '已开启键盘翻页（←/→/空格/Home/End）' : '已关闭键盘翻页');
+    }
+
+    document.addEventListener('keydown', (ev) => {
+      if (!keyboardShortcutsEnabled) return;
+      const tag = (ev.target && ev.target.tagName) ? ev.target.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      // If any modal is open, skip
+      const modals = ['keycapPropsModal', 'addMachineModal', 'lanScannerModal', 'wsConfigModal', 'fileTransferModal'];
+      if (modals.some(id => {
+        const el = document.getElementById(id);
+        return el && !el.classList.contains('hidden');
+      })) return;
+
+      if (ev.key === 'ArrowRight' || ev.key === 'PageDown' || ev.key === ' ') {
+        ev.preventDefault();
+        changeSlide(1);
+      } else if (ev.key === 'ArrowLeft' || ev.key === 'PageUp') {
+        ev.preventDefault();
+        changeSlide(-1);
+      } else if (ev.key === 'Home') {
+        ev.preventDefault();
+        goFirstSlide();
+      } else if (ev.key === 'End') {
+        ev.preventDefault();
+        goLastSlide();
+      }
+    });
+
+    // ==================== 网页控端直传文件到受控机 ====================
+    const UPLOAD_CHUNK_BYTES = 256 * 1024;
+    const pendingUploadAcks = new Map();
+    let selectedTransferFiles = [];
+    let isTransferRunning = false;
+
+    function handleIncomingUploadAck(msg) {
+      const tid = msg.transfer_id;
+      if (!tid) return;
+      const waiter = pendingUploadAcks.get(tid);
+      if (waiter) {
+        pendingUploadAcks.delete(tid);
+        waiter.resolve(msg);
+      }
+    }
+
+    function sendUploadRpcAndWait(machineId, payload, timeoutMs = 15000) {
+      const tid = payload.transfer_id;
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          pendingUploadAcks.delete(tid);
+          reject(new Error('受控端响应超时'));
+        }, timeoutMs);
+        pendingUploadAcks.set(tid, {
+          resolve: (res) => {
+            clearTimeout(timer);
+            resolve(res);
+          },
+        });
+        const ok = sendDirectToMachine(machineId, payload);
+        if (!ok) {
+          clearTimeout(timer);
+          pendingUploadAcks.delete(tid);
+          reject(new Error('WebSocket 未连接'));
+        }
+      });
+    }
+
+    function arrayBufferToBase64(buffer) {
+      const bytes = new Uint8Array(buffer);
+      const chunkSize = 0x8000;
+      let binary = '';
+      for (let i = 0; i < bytes.length; i += chunkSize) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+      }
+      return btoa(binary);
+    }
+
+    function renderTransferMachineTargets(preselectMachineId = null) {
+      const box = document.getElementById('transferMachineTargets');
+      if (!box) return;
+      if (!state.machines.length) {
+        box.innerHTML = `<div class="col-span-2 text-center text-slate-500 py-3">暂无已添加机器</div>`;
+        return;
+      }
+      box.innerHTML = state.machines.map(m => {
+        const checked = preselectMachineId
+          ? m.id === preselectMachineId
+          : m.online;
+        return `
+          <label class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border ${m.online ? 'border-slate-700 bg-[#14172b] cursor-pointer hover:border-emerald-400/50' : 'border-slate-800/70 bg-slate-900/40 opacity-50'}">
+            <div class="flex items-center gap-2 min-w-0">
+              <input type="checkbox" class="transfer-machine-cb accent-emerald-400" value="${m.id}" ${checked && m.online ? 'checked' : ''} ${m.online ? '' : 'disabled'} />
+              <span class="truncate font-semibold text-white">${escapeHtml(m.name)}</span>
+            </div>
+            <span class="text-[10px] font-mono ${m.online ? 'text-emerald-300' : 'text-slate-500'} shrink-0">${m.online ? m.ip : '离线'}</span>
+          </label>
+        `;
+      }).join('');
+    }
+
+    function selectAllOnlineTransferMachines() {
+      document.querySelectorAll('.transfer-machine-cb').forEach(cb => {
+        if (!cb.disabled) cb.checked = true;
+      });
+    }
+
+    function updateTransferPickedSummary() {
+      const lbl = document.getElementById('transferPickedSummary');
+      if (!lbl) return;
+      if (!selectedTransferFiles.length) {
+        lbl.textContent = '尚未选择文件（支持多选）';
+        return;
+      }
+      const totalMB = (selectedTransferFiles.reduce((s, f) => s + f.size, 0) / (1024 * 1024)).toFixed(2);
+      const names = selectedTransferFiles.map(f => f.name).join('、');
+      lbl.textContent = `已选 ${selectedTransferFiles.length} 个文件（共 ${totalMB} MB）：${names}`;
+    }
+
+    function openFileTransferModal(preselectMachineId = null, preloadedFiles = null) {
+      renderTransferMachineTargets(preselectMachineId);
+      if (preloadedFiles && preloadedFiles.length) {
+        selectedTransferFiles = Array.from(preloadedFiles);
+      }
+      updateTransferPickedSummary();
+      document.getElementById('transferProgressList').innerHTML = '';
+      document.getElementById('transferOverallStatus').textContent = '就绪';
+      document.getElementById('fileTransferModal').classList.remove('hidden');
+    }
+
+    function closeFileTransferModal() {
+      if (isTransferRunning) {
+        showToast('正在传输文件，请稍候完成', 'amber');
+        return;
+      }
+      document.getElementById('fileTransferModal').classList.add('hidden');
+    }
+
+    function handleTransferFilePicked(ev) {
+      const files = ev.target && ev.target.files ? Array.from(ev.target.files) : [];
+      if (files.length) {
+        selectedTransferFiles = files;
+        updateTransferPickedSummary();
+      }
+    }
+
+    function handleTransferModalDrop(ev) {
+      ev.preventDefault();
+      const dz = document.getElementById('transferDropZone');
+      if (dz) dz.classList.remove('border-emerald-400', 'bg-emerald-500/10');
+      const files = ev.dataTransfer && ev.dataTransfer.files ? Array.from(ev.dataTransfer.files) : [];
+      if (files.length) {
+        selectedTransferFiles = files;
+        updateTransferPickedSummary();
+      }
+    }
+
+    function handleFileDropOnMachine(ev, machineId, cardEl) {
+      if (cardEl) cardEl.classList.remove('border-emerald-400', 'bg-emerald-500/5');
+      const files = ev.dataTransfer && ev.dataTransfer.files ? Array.from(ev.dataTransfer.files) : [];
+      if (!files.length) return;
+      ev.preventDefault();
+      const m = getMachine(machineId);
+      if (!m || !m.online) {
+        showToast('该机器当前离线，无法接收文件', 'rose');
+        return;
+      }
+      openFileTransferModal(machineId, files);
+    }
+
+    async function uploadFileToMachine(machine, file, subfolder, conflictMode, onProgress) {
+      const tid = `${machine.id}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      const startRes = await sendUploadRpcAndWait(machine.id, {
+        type: 'upload_start',
+        transfer_id: tid,
+        filename: file.name,
+        size: file.size,
+        subfolder,
+        conflict_mode: conflictMode,
+      });
+      if (!startRes.ok) {
+        throw new Error(startRes.message || '初始化上传失败');
+      }
+
+      const totalChunks = Math.max(1, Math.ceil(file.size / UPLOAD_CHUNK_BYTES));
+      for (let idx = 0; idx < totalChunks; idx++) {
+        const start = idx * UPLOAD_CHUNK_BYTES;
+        const end = Math.min(file.size, start + UPLOAD_CHUNK_BYTES);
+        const buf = await file.slice(start, end).arrayBuffer();
+        const b64 = arrayBufferToBase64(buf);
+        const chunkRes = await sendUploadRpcAndWait(machine.id, {
+          type: 'upload_chunk',
+          transfer_id: tid,
+          index: idx,
+          data: b64,
+        });
+        if (!chunkRes.ok) {
+          throw new Error(chunkRes.message || `分片 ${idx + 1} 写入失败`);
+        }
+        const pct = file.size > 0 ? Math.min(100, Math.round((end / file.size) * 100)) : 100;
+        onProgress(pct);
+      }
+
+      const finRes = await sendUploadRpcAndWait(machine.id, {
+        type: 'upload_finish',
+        transfer_id: tid,
+      });
+      if (!finRes.ok) {
+        throw new Error(finRes.message || '保存文件失败');
+      }
+      onProgress(100);
+      return finRes;
+    }
+
+    async function startFileTransferBatch() {
+      if (isTransferRunning) return;
+      const targetIds = Array.from(document.querySelectorAll('.transfer-machine-cb:checked')).map(el => el.value);
+      if (!targetIds.length) {
+        showToast('请至少选择一台在线接收机器', 'amber');
+        return;
+      }
+      if (!selectedTransferFiles.length) {
+        showToast('请先选择或拖入要发送的文件', 'amber');
+        return;
+      }
+
+      const subfolder = (document.getElementById('transferSubfolderInput').value || '').trim();
+      const conflictMode = document.getElementById('transferConflictSelect').value || 'rename';
+      const progressList = document.getElementById('transferProgressList');
+      const statusLbl = document.getElementById('transferOverallStatus');
+      const btn = document.getElementById('btnStartFileTransfer');
+
+      isTransferRunning = true;
+      btn.disabled = true;
+      btn.classList.add('opacity-50');
+      progressList.innerHTML = '';
+
+      const tasks = [];
+      for (const mId of targetIds) {
+        const m = getMachine(mId);
+        if (!m) continue;
+        for (const file of selectedTransferFiles) {
+          const rowId = `tr_${m.id}_${Math.random().toString(36).slice(2, 8)}`;
+          progressList.insertAdjacentHTML('beforeend', `
+            <div class="rounded-lg bg-[#090b14] border border-slate-800 px-2.5 py-1.5 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="truncate text-slate-200 font-medium">${escapeHtml(m.name)} ← ${escapeHtml(file.name)}</span>
+                <span id="${rowId}_txt" class="font-mono text-[10px] text-sky-300 shrink-0">等待中</span>
+              </div>
+              <div class="w-full h-1 rounded-full bg-slate-800 overflow-hidden">
+                <div id="${rowId}_bar" class="h-full bg-emerald-400 transition-all duration-100" style="width: 0%"></div>
+              </div>
+            </div>
+          `);
+          tasks.push({ machine: m, file, rowId });
+        }
+      }
+
+      let okCount = 0;
+      let failCount = 0;
+      statusLbl.textContent = `正在发送 ${tasks.length} 项任务...`;
+
+      await Promise.all(tasks.map(async ({ machine, file, rowId }) => {
+        const txtEl = document.getElementById(`${rowId}_txt`);
+        const barEl = document.getElementById(`${rowId}_bar`);
+        try {
+          await uploadFileToMachine(machine, file, subfolder, conflictMode, (pct) => {
+            if (txtEl) txtEl.textContent = `${pct}%`;
+            if (barEl) barEl.style.width = `${pct}%`;
+          });
+          okCount += 1;
+          if (txtEl) {
+            txtEl.textContent = '✓ 已送达';
+            txtEl.className = 'font-mono text-[10px] text-emerald-300 shrink-0';
+          }
+        } catch (err) {
+          failCount += 1;
+          if (txtEl) {
+            txtEl.textContent = `✕ ${err.message || '失败'}`;
+            txtEl.className = 'font-mono text-[10px] text-rose-300 shrink-0';
+          }
+          if (barEl) barEl.className = 'h-full bg-rose-500';
+        }
+      }));
+
+      isTransferRunning = false;
+      btn.disabled = false;
+      btn.classList.remove('opacity-50');
+      statusLbl.textContent = failCount === 0
+        ? `全部发送完成（成功 ${okCount} 项）`
+        : `完成：成功 ${okCount} 项，失败 ${failCount} 项`;
+      showToast(failCount === 0 ? `成功向机器发送 ${okCount} 个文件` : `发送完成：${okCount} 成功 / ${failCount} 失败`, failCount === 0 ? 'sky' : 'amber');
+    }
+
     function renderAll() {
       renderMachineStatusBar();
       renderFileTree();
@@ -3443,6 +3996,7 @@
     window.addEventListener('DOMContentLoaded', () => {
       loadSavedConfig();
       renderAll();
+      renderStageTimer();
       particleEngine.init();
       connectWebSocket();
     });
