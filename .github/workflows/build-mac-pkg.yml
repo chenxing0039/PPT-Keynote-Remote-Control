@@ -1,0 +1,124 @@
+name: Build ShowAgentMac PKG (Apple Silicon)
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_version:
+        description: "版本号（例如 2.0.0）"
+        required: false
+        default: "2.0.0"
+      prefer_keycode_jump:
+        description: "是否在全屏放映时强制优先使用物理键码跳页（默认 false）"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - "vicreo_style_listener_mac.py"
+      - "packaging/**"
+      - ".github/workflows/build-mac-pkg.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-apple-silicon-pkg:
+    name: Build macOS Apple Silicon (arm64) PKG
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify Apple Silicon runner
+        run: |
+          echo "Runner OS: $(sw_vers -productName) $(sw_vers -productVersion)"
+          echo "Runner Arch: $(uname -m)"
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build dependencies
+        run: |
+          python3 -m pip install --upgrade pip
+          python3 -m pip install websockets pyinstaller
+
+      - name: Optional toggle PREFER_KEYCODE_JUMP
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.prefer_keycode_jump == 'true' }}
+        run: |
+          python3 -c '
+          from pathlib import Path
+          p = Path("vicreo_style_listener_mac.py")
+          txt = p.read_text(encoding="utf-8")
+          txt = txt.replace("PREFER_KEYCODE_JUMP = False", "PREFER_KEYCODE_JUMP = True", 1)
+          p.write_text(txt, encoding="utf-8")
+          print("已启用 PREFER_KEYCODE_JUMP = True")
+          '
+
+      - name: Compile ShowAgentMac binary with PyInstaller
+        run: |
+          python3 -m py_compile vicreo_style_listener_mac.py
+          pyinstaller \
+            --noconfirm \
+            --clean \
+            --onefile \
+            --name ShowAgentMac \
+            --collect-all websockets \
+            vicreo_style_listener_mac.py
+          file dist/ShowAgentMac
+
+      - name: Assemble ShowAgentMac.app and ShowAgentMac-arm64.pkg
+        env:
+          APP_VERSION: ${{ inputs.app_version || '2.0.0' }}
+        run: |
+          chmod +x packaging/build_pkg.sh
+          ./packaging/build_pkg.sh
+
+      - name: Package release bundle for artifact upload
+        run: |
+          mkdir -p release_bundle
+          cp ShowAgentMac-*.pkg release_bundle/
+          cp dist/ShowAgentMac release_bundle/ShowAgentMac-cli
+          if [ -f "PPT+Keynote_远程控制.html" ]; then
+            cp "PPT+Keynote_远程控制.html" release_bundle/
+          fi
+          ditto -c -k --sequesterRsrc --keepParent ShowAgentMac.app release_bundle/ShowAgentMac.app.zip
+          cat > release_bundle/新Mac安装与权限指南.txt <<'GUIDE_EOF'
+          === ShowAgentMac (Apple Silicon M系列芯片) 安装说明 ===
+
+          1. 安装（免装 Python）：
+             - 找到 ShowAgentMac-arm64.pkg，**右键点击 -> 选择「打开」**（不要直接双击，避免未签名提示拦截）。
+             - 按向导完成安装，程序会安装到「应用程序 / ShowAgentMac.app」。
+             - 如果仍提示“无法验证开发者”，打开「系统设置 -> 隐私与安全性」拉到底部点击「仍要打开」。
+
+          2. 启动：
+             - 打开「应用程序」，双击 ShowAgentMac。
+             - 自动弹出终端窗口，直接打印本机局域网 IP（例如 192.168.1.50:8765）和桌面「演讲文件」监听目录。
+             - 若无法启动，可在终端执行一次解除隔离命令：
+               xattr -dr com.apple.quarantine /Applications/ShowAgentMac.app
+
+          3. 首次运行必须开启的两项系统权限（否则无法控 PPT / Keynote 跳页）：
+             - 系统设置 -> 隐私与安全性 -> 自动化：
+               勾选允许「终端」和/或「ShowAgentMac」控制 Keynote、Microsoft PowerPoint、System Events。
+             - 系统设置 -> 隐私与安全性 -> 辅助功能：
+               点击「+」添加并勾选「终端」（以及 ShowAgentMac），确保 PowerPoint 自定义跳页键码兜底生效。
+
+          4. 主控端连接：
+             - 在任意手机 / iPad / 电脑浏览器打开 PPT+Keynote_远程控制.html（已内联样式，纯离线可用）。
+             - 点击右上角「+ 添加机器」，直接输入终端显示的 IP:8765，可先点「测试连通」再确认添加。
+          GUIDE_EOF
+          ls -lh release_bundle/
+
+      - name: Upload ShowAgentMac PKG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ShowAgentMac-arm64-PKG
+          path: release_bundle/
+          retention-days: 30

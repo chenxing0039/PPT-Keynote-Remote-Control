@@ -1,0 +1,1191 @@
+import asyncio
+import json
+import os
+import platform
+import re
+import socket
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Set, Tuple
+
+import websockets
+
+WS_HOST = "0.0.0.0"
+WS_PORT = 8765
+TCP_PORT = 10001
+DEFAULT_FOLDER_NAME = "演讲文件"
+CONFIG_FILE_NAME = ".vicreo_listener_state.json"
+SUPPORTED_EXTS = {".ppt", ".pptx", ".pps", ".ppsx", ".key", ".dps"}
+
+# 默认优先使用原生 AppleScript 跳转（无需辅助功能权限、不受中文输入法干扰），失败时自动降级到硬件键码模拟。
+# 如果某版本 macOS/软件在全屏放映时原生接口无画面刷新，可改为 True 强制优先走硬件键码模拟（需授权辅助功能）。
+PREFER_KEYCODE_JUMP = False
+
+# macOS ANSI 物理键盘数字与导航键码（直接发送物理键码，尽量规避输入法字符映射问题）
+MAC_DIGIT_KEYCODES = {
+    "0": 29,
+    "1": 18,
+    "2": 19,
+    "3": 20,
+    "4": 21,
+    "5": 23,
+    "6": 22,
+    "7": 26,
+    "8": 28,
+    "9": 25,
+}
+MAC_KEYCODE_RETURN = 36
+MAC_KEYCODE_HOME = 115   # 等效 Fn + 左箭头
+MAC_KEYCODE_END = 119    # 等效 Fn + 右箭头
+
+
+def get_desktop_dir() -> Path:
+    home = Path.home()
+    candidates = [
+        home / "Desktop",
+        home / "OneDrive" / "Desktop",
+        home / "桌面",
+    ]
+    for p in candidates:
+        if p.exists() and p.is_dir():
+            return p
+    desktop = home / "Desktop"
+    desktop.mkdir(parents=True, exist_ok=True)
+    return desktop
+
+
+def get_state_file_path() -> Path:
+    if getattr(sys, "frozen", False):
+        return Path.home() / CONFIG_FILE_NAME
+    return Path(__file__).resolve().parent / CONFIG_FILE_NAME
+
+
+def load_state() -> Dict[str, Any]:
+    state_path = get_state_file_path()
+    if state_path.exists():
+        try:
+            data = json.loads(state_path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+        except Exception:
+            pass
+    return {}
+
+
+def save_state(data: Dict[str, Any]) -> None:
+    state_path = get_state_file_path()
+    try:
+        state_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    except Exception:
+        pass
+
+
+def ensure_watched_desktop_folder() -> Path:
+    """
+    运行后自动在桌面创建默认文件夹；
+    若用户已在桌面将该文件夹重命名，通过记录的路径优先追踪用户修改后的文件夹名。
+    """
+    desktop = get_desktop_dir()
+    saved = load_state()
+    last_watched = saved.get("watched_folder")
+
+    if last_watched:
+        candidate = Path(last_watched)
+        if candidate.exists() and candidate.is_dir():
+            return candidate
+
+    default_path = desktop / DEFAULT_FOLDER_NAME
+    default_path.mkdir(parents=True, exist_ok=True)
+    saved["watched_folder"] = str(default_path)
+    save_state(saved)
+    return default_path
+
+
+def is_temp_or_hidden_name(name: str) -> bool:
+    if not name:
+        return True
+    if name.startswith(".") or name.startswith("~$") or name.startswith("~"):
+        return True
+    return False
+
+
+def estimate_pages(file_path: Path) -> int:
+    ext = file_path.suffix.lower()
+    if ext == ".pptx":
+        try:
+            import zipfile
+            import xml.etree.ElementTree as ET
+
+            with zipfile.ZipFile(file_path, "r") as zf:
+                slides = [
+                    name for name in zf.namelist()
+                    if name.startswith("ppt/slides/slide") and name.endswith(".xml")
+                ]
+                if slides:
+                    return len(slides)
+                pres = zf.read("ppt/presentation.xml")
+                root = ET.fromstring(pres)
+                sld_ids = [el for el in root.iter() if el.tag.endswith("sldId")]
+                if sld_ids:
+                    return len(sld_ids)
+        except Exception:
+            pass
+    # 对于 .key / .ppt，未打开前先返回 0，避免误把估算页数当成末页；打开或放映后由真实总页数覆盖
+    return 0
+
+
+def scan_directory_tree(root_dir: Path, prefix: str = "") -> List[Dict[str, Any]]:
+    nodes: List[Dict[str, Any]] = []
+    try:
+        entries = sorted(
+            list(root_dir.iterdir()),
+            key=lambda p: (0 if p.is_dir() else 1, p.name.lower()),
+        )
+    except Exception:
+        return nodes
+
+    for entry in entries:
+        if is_temp_or_hidden_name(entry.name):
+            continue
+        rel_id = f"{prefix}/{entry.name}" if prefix else entry.name
+        # macOS 上 .key 可能是单文件也可能是包目录（bundle），需优先识别后缀
+        if entry.suffix.lower() in SUPPORTED_EXTS and (entry.is_file() or entry.suffix.lower() == ".key"):
+            nodes.append({
+                "id": f"file_{rel_id}",
+                "type": "file",
+                "name": entry.name,
+                "path": str(entry.resolve()),
+                "pages": estimate_pages(entry) if entry.is_file() else 0,
+            })
+        elif entry.is_dir():
+            children = scan_directory_tree(entry, rel_id)
+            nodes.append({
+                "id": f"dir_{rel_id}",
+                "type": "folder",
+                "name": entry.name,
+                "path": str(entry.resolve()),
+                "expanded": True,
+                "children": children,
+            })
+    return nodes
+
+
+def _is_valid_lan_ipv4(ip: str) -> bool:
+    if not ip:
+        return False
+    if ip.startswith(("127.", "0.", "255.")):
+        return False
+    return True
+
+
+def _is_private_lan_ipv4(ip: str) -> bool:
+    return (
+        ip.startswith(("192.168.", "10."))
+        or bool(re.match(r"^172\.(1[6-9]|2\d|3[0-1])\.", ip))
+    )
+
+
+def get_all_local_ips() -> List[str]:
+    found: List[str] = []
+
+    def add_ip(candidate: str) -> None:
+        c = (candidate or "").strip()
+        if _is_valid_lan_ipv4(c) and c not in found:
+            found.append(c)
+
+    # 1. UDP 路由表探测主出口 IP
+    for target in ("223.5.5.5", "8.8.8.8"):
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.settimeout(0.4)
+            s.connect((target, 80))
+            add_ip(s.getsockname()[0])
+            s.close()
+        except Exception:
+            pass
+
+    # 2. macOS 下优先读取 en0/en1/... 物理网卡（支持无外网/网线直连场景）
+    if platform.system().lower() == "darwin":
+        for iface in ("en0", "en1", "en2", "en3", "en4", "en5", "en6", "bridge100"):
+            try:
+                out = subprocess.check_output(
+                    ["ipconfig", "getifaddr", iface],
+                    stderr=subprocess.DEVNULL,
+                    text=True,
+                    timeout=1.0,
+                ).strip()
+                add_ip(out)
+            except Exception:
+                pass
+        try:
+            raw = subprocess.check_output(
+                ["ifconfig"],
+                stderr=subprocess.DEVNULL,
+                text=True,
+                timeout=1.5,
+            )
+            for m in re.findall(r"inet\s+(\d{1,3}(?:\.\d{1,3}){3})", raw):
+                add_ip(m)
+        except Exception:
+            pass
+
+    # 3. 主机名解析兜底
+    try:
+        hostname = socket.gethostname()
+        for info in socket.getaddrinfo(hostname, None, socket.AF_INET):
+            addr = info[4][0]
+            if isinstance(addr, str):
+                add_ip(addr)
+    except Exception:
+        pass
+
+    privates = [ip for ip in found if _is_private_lan_ipv4(ip)]
+    link_locals = [ip for ip in found if ip.startswith("169.254.")]
+    others = [ip for ip in found if ip not in privates and ip not in link_locals]
+    ordered = privates + others + link_locals
+    return ordered if ordered else ["127.0.0.1"]
+
+
+def get_local_ip() -> str:
+    ips = get_all_local_ips()
+    return ips[0] if ips else "127.0.0.1"
+
+
+def get_machine_info(watched_dir: Path) -> Dict[str, Any]:
+    sys_name = platform.system().lower()
+    os_label = "macOS" if sys_name == "darwin" else ("Windows" if sys_name == "windows" else sys_name)
+    software_label = "Keynote / PPT" if sys_name == "darwin" else "PowerPoint"
+    hostname = socket.gethostname()
+    ip = get_local_ip()
+    all_ips = get_all_local_ips()
+    return {
+        "id": f"host_{hostname}_{ip}".replace(".", "_"),
+        "name": f"{hostname} ({ip})",
+        "hostname": hostname,
+        "ip": ip,
+        "ips": all_ips,
+        "port": WS_PORT,
+        "os": os_label,
+        "arch": platform.machine(),
+        "software": software_label,
+        "root_folder_name": watched_dir.name,
+        "root_folder_path": str(watched_dir.resolve()),
+        "capabilities": ["first", "last", "goto", "ping_rtt"],
+    }
+
+
+def build_tree_payload(watched_dir: Path) -> Dict[str, Any]:
+    children = scan_directory_tree(watched_dir)
+    root_node = [{
+        "id": f"root_{watched_dir.name}",
+        "type": "folder",
+        "name": watched_dir.name,
+        "path": str(watched_dir.resolve()),
+        "expanded": True,
+        "children": children,
+    }]
+    return {
+        "type": "file_tree",
+        "root_name": watched_dir.name,
+        "root_path": str(watched_dir.resolve()),
+        "folders": root_node,
+        "timestamp": time.time(),
+    }
+
+
+class MacPresentationController:
+    PPT_EXTS = {".ppt", ".pptx", ".pps", ".ppsx"}
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+
+    def _run_applescript(self, script: str, timeout: int = 12) -> Tuple[bool, str]:
+        try:
+            proc = subprocess.run(
+                ["osascript", "-e", script],
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+            )
+            if proc.returncode == 0:
+                return True, proc.stdout.strip()
+            err = (proc.stderr or proc.stdout).strip()
+            print(f"[OSASCRIPT ERR] {err}")
+            return False, err
+        except Exception as exc:
+            print(f"[OSASCRIPT EXC] {exc}")
+            return False, str(exc)
+
+    def _is_ppt_file(self, file_path: Optional[str]) -> bool:
+        if not file_path:
+            return False
+        return Path(file_path).suffix.lower() in self.PPT_EXTS
+
+    def _escape_applescript_str(self, value: str) -> str:
+        return value.replace("\\", "\\\\").replace('"', '\\"')
+
+    def _doc_match_clause(self, file_path: Optional[str]) -> str:
+        if not file_path:
+            return "front document"
+        p = Path(file_path)
+        esc_name = self._escape_applescript_str(p.name)
+        return f'(first document whose name is "{esc_name}")'
+
+    def _wait_for_keynote_doc(self, file_name: str = "", timeout: float = 8.0) -> bool:
+        """等待 Keynote 冷启动并完成文档加载，避免刚 open 完立即 play 失败。"""
+        deadline = time.monotonic() + timeout
+        esc_name = self._escape_applescript_str(file_name) if file_name else ""
+        while time.monotonic() < deadline:
+            if esc_name:
+                script = "\n".join([
+                    'tell application "Keynote"',
+                    "    if (count of documents) > 0 then",
+                    "        try",
+                    f'            set d to (first document whose name is "{esc_name}")',
+                    '            return "ready"',
+                    "        on error",
+                    '            return "other"',
+                    "        end try",
+                    "    end if",
+                    '    return "empty"',
+                    "end tell",
+                ])
+            else:
+                script = "\n".join([
+                    'tell application "Keynote"',
+                    '    if (count of documents) > 0 then return "ready"',
+                    '    return "empty"',
+                    "end tell",
+                ])
+            ok, out = self._run_applescript(script, timeout=4)
+            if ok and out == "ready":
+                return True
+            time.sleep(0.25)
+        return False
+
+    def _wait_for_powerpoint_pres(self, file_name: str = "", timeout: float = 10.0) -> bool:
+        """等待 Microsoft PowerPoint 冷启动并完成演示文稿加载。"""
+        deadline = time.monotonic() + timeout
+        esc_name = self._escape_applescript_str(file_name) if file_name else ""
+        while time.monotonic() < deadline:
+            if esc_name:
+                script = "\n".join([
+                    'tell application "Microsoft PowerPoint"',
+                    "    if (count of presentations) > 0 then",
+                    "        try",
+                    f'            set p to (first presentation whose name is "{esc_name}")',
+                    '            return "ready"',
+                    "        on error",
+                    '            return "other"',
+                    "        end try",
+                    "    end if",
+                    '    return "empty"',
+                    "end tell",
+                ])
+            else:
+                script = "\n".join([
+                    'tell application "Microsoft PowerPoint"',
+                    '    if (count of presentations) > 0 then return "ready"',
+                    '    return "empty"',
+                    "end tell",
+                ])
+            ok, out = self._run_applescript(script, timeout=4)
+            if ok and out == "ready":
+                return True
+            time.sleep(0.3)
+        return False
+
+    def _send_nav_keycodes(self, app_name: str, mode: str, page: Optional[int] = None) -> Tuple[bool, str]:
+        """
+        使用 macOS 物理键码发送导航按键（需系统设置 -> 隐私与安全性 -> 辅助功能 权限）：
+        - first: Home 键码 115（等效 Fn + 左箭头）
+        - last:  End  键码 119（等效 Fn + 右箭头）
+        - goto:  逐位发送数字键码 + 短延迟 + Return 键码 36
+        """
+        esc_app = self._escape_applescript_str(app_name)
+        lines = [
+            f'tell application "{esc_app}" to activate',
+            "delay 0.08",
+            'tell application "System Events"',
+        ]
+
+        if mode == "first":
+            lines.append(f"    key code {MAC_KEYCODE_HOME}")
+        elif mode == "last":
+            lines.append(f"    key code {MAC_KEYCODE_END}")
+        else:
+            digits = str(max(1, int(page or 1)))
+            for ch in digits:
+                code = MAC_DIGIT_KEYCODES.get(ch)
+                if code is not None:
+                    lines.append(f"    key code {code}")
+                    lines.append("    delay 0.06")
+            lines.append("    delay 0.05")
+            lines.append(f"    key code {MAC_KEYCODE_RETURN}")
+
+        lines.append("end tell")
+        script = "\n".join(lines)
+        print(f"[KEYCODE FALLBACK] app={app_name} mode={mode} page={page}")
+        return self._run_applescript(script)
+
+    # ---------------- Keynote 状态查询与控制 ----------------
+    def _query_keynote_state(self) -> Tuple[bool, int, int]:
+        script = "\n".join([
+            'tell application "Keynote"',
+            "    if (count of documents) > 0 then",
+            "        set totalSlides to count of slides of front document",
+            "        set curSlide to slide number of current slide of front document",
+            "        set isPlaying to playing",
+            '        return (isPlaying as string) & "|" & (curSlide as string) & "|" & (totalSlides as string)',
+            "    else",
+            '        return "false|1|0"',
+            "    end if",
+            "end tell",
+        ])
+        ok, out = self._run_applescript(script)
+        if ok and "|" in out:
+            parts = out.split("|")
+            if len(parts) == 3:
+                is_play = parts[0].strip().lower() == "true"
+                try:
+                    cur = max(1, int(parts[1].strip()))
+                except Exception:
+                    cur = 1
+                try:
+                    tot = max(0, int(parts[2].strip()))
+                except Exception:
+                    tot = 0
+                return is_play, cur, tot
+        return False, 1, 0
+
+    def _build_keynote_telemetry(self, resolved_path: str, fallback_status: str) -> Dict[str, Any]:
+        is_play, cur, tot = self._query_keynote_state()
+        status = "playing" if is_play else fallback_status
+        return {
+            "type": "telemetry",
+            "telemetry": {
+                "active_file": resolved_path,
+                "status": status,
+                "current_page": cur,
+                "total_pages": tot,
+            },
+        }
+
+    def _keynote_jump_native(self, mode: str, page: Optional[int] = None) -> Tuple[bool, str, int, int, int]:
+        """
+        使用现代 Keynote（7.1+）官方支持的 set current slide 进行跳转（支持放映态与编辑态）。
+        返回 (ok, err, actual_cur, total_slides, intended_slide_num)。
+        """
+        if mode == "first":
+            script = "\n".join([
+                'tell application "Keynote"',
+                "    activate",
+                "    if (count of documents) > 0 then",
+                "        tell front document",
+                "            set totalSlides to count of slides",
+                "            try",
+                "                set targetSlide to (first slide whose skipped is false)",
+                "            on error",
+                "                set targetSlide to first slide",
+                "            end try",
+                "            set intendedNum to slide number of targetSlide",
+                "            set current slide to targetSlide",
+                '            return ((slide number of current slide) as string) & "|" & (totalSlides as string) & "|" & (intendedNum as string)',
+                "        end tell",
+                "    end if",
+                "end tell",
+            ])
+        elif mode == "last":
+            script = "\n".join([
+                'tell application "Keynote"',
+                "    activate",
+                "    if (count of documents) > 0 then",
+                "        tell front document",
+                "            set totalSlides to count of slides",
+                "            try",
+                "                set targetSlide to (last slide whose skipped is false)",
+                "            on error",
+                "                set targetSlide to last slide",
+                "            end try",
+                "            set intendedNum to slide number of targetSlide",
+                "            set current slide to targetSlide",
+                '            return ((slide number of current slide) as string) & "|" & (totalSlides as string) & "|" & (intendedNum as string)',
+                "        end tell",
+                "    end if",
+                "end tell",
+            ])
+        else:
+            target_slide = max(1, int(page or 1))
+            script = "\n".join([
+                'tell application "Keynote"',
+                "    activate",
+                "    if (count of documents) > 0 then",
+                "        tell front document",
+                "            set totalSlides to count of slides",
+                f"            set destNum to {target_slide}",
+                "            if destNum > totalSlides then set destNum to totalSlides",
+                "            if destNum < 1 then set destNum to 1",
+                "            try",
+                "                set targetSlide to (first slide whose slide number is destNum)",
+                "            on error",
+                "                set targetSlide to slide destNum",
+                "            end try",
+                "            set intendedNum to slide number of targetSlide",
+                "            set current slide to targetSlide",
+                '            return ((slide number of current slide) as string) & "|" & (totalSlides as string) & "|" & (intendedNum as string)',
+                "        end tell",
+                "    end if",
+                "end tell",
+            ])
+
+        ok, out = self._run_applescript(script)
+        if ok and "|" in out:
+            parts = out.split("|")
+            try:
+                cur = int(parts[0].strip())
+                tot = int(parts[1].strip())
+                intended = int(parts[2].strip()) if len(parts) >= 3 else cur
+                return True, "", cur, tot, intended
+            except Exception:
+                return True, "", 1, 0, 1
+        return False, out, 1, 0, max(1, int(page or 1))
+
+    def _execute_keynote_mac(self, action: str, file_path: Optional[str] = None, page: Optional[int] = None) -> Dict[str, Any]:
+        p = Path(file_path) if file_path else None
+        resolved_path = str(p.resolve()) if (p and p.exists()) else (file_path or "")
+        doc_expr = self._doc_match_clause(file_path)
+
+        if action == "open":
+            if p and p.exists():
+                res = subprocess.run(
+                    ["open", "-a", "Keynote", str(p.resolve())],
+                    capture_output=True,
+                    text=True,
+                )
+                if res.returncode != 0:
+                    return {"type": "ack", "ok": False, "action": action, "message": res.stderr.strip()}
+                self._wait_for_keynote_doc(p.name, timeout=8.0)
+            else:
+                self._run_applescript('tell application "Keynote" to activate')
+            return self._build_keynote_telemetry(resolved_path, "opened")
+
+        if action == "play":
+            if p and p.exists():
+                subprocess.run(["open", "-a", "Keynote", str(p.resolve())], capture_output=True, text=True)
+                self._wait_for_keynote_doc(p.name, timeout=8.0)
+            script = "\n".join([
+                'tell application "Keynote"',
+                "    activate",
+                "    if playing is true then",
+                "        try",
+                "            stop front document",
+                "            delay 0.15",
+                "        end try",
+                "    end if",
+                "    try",
+                f"        set targetDoc to {doc_expr}",
+                "        start targetDoc from first slide of targetDoc",
+                "    on error",
+                "        if (count of documents) > 0 then",
+                "            start front document from first slide of front document",
+                "        end if",
+                "    end try",
+                "end tell",
+            ])
+            ok, err = self._run_applescript(script)
+            if not ok:
+                return {"type": "ack", "ok": False, "action": action, "message": f"Keynote 放映失败: {err}"}
+            time.sleep(0.15)
+            return self._build_keynote_telemetry(resolved_path, "playing")
+
+        if action in ("stop_play", "exit"):
+            script = "\n".join([
+                'tell application "Keynote"',
+                "    if playing is true then",
+                "        stop front document",
+                "    end if",
+                "end tell",
+            ])
+            ok, err = self._run_applescript(script)
+            if not ok:
+                return {"type": "ack", "ok": False, "action": action, "message": f"退出放映失败: {err}"}
+            return self._build_keynote_telemetry(resolved_path, "opened")
+
+        if action == "close":
+            script = "\n".join([
+                'tell application "Keynote"',
+                "    try",
+                f"        set targetDoc to {doc_expr}",
+                "        close targetDoc saving no",
+                "    on error",
+                "        if (count of documents) > 0 then",
+                "            close front document saving no",
+                "        end if",
+                "    end try",
+                "end tell",
+            ])
+            ok, err = self._run_applescript(script)
+            if not ok:
+                return {"type": "ack", "ok": False, "action": action, "message": f"关闭文件失败: {err}"}
+            return {
+                "type": "telemetry",
+                "telemetry": {
+                    "active_file": resolved_path,
+                    "status": "idle",
+                    "current_page": 1,
+                    "total_pages": 0,
+                },
+            }
+
+        if action in ("next", "prev"):
+            cmd = "show next" if action == "next" else "show previous"
+            script = "\n".join([
+                'tell application "Keynote"',
+                "    activate",
+                "    if playing is true then",
+                f"        {cmd}",
+                "    end if",
+                "end tell",
+            ])
+            ok, err = self._run_applescript(script)
+            if not ok:
+                return {"type": "ack", "ok": False, "action": action, "message": f"Keynote 翻页失败: {err}"}
+            time.sleep(0.05)
+            return self._build_keynote_telemetry(resolved_path, "playing")
+
+        if action in ("first", "last", "goto"):
+            is_play, _, total_slides = self._query_keynote_state()
+            if action == "first" or (action == "goto" and int(page or 1) <= 1):
+                jump_mode = "first"
+                expected_page = 1
+            elif action == "last" or (action == "goto" and (int(page or 1) >= 999999 or (total_slides > 0 and int(page or 1) >= total_slides))):
+                jump_mode = "last"
+                expected_page = total_slides if total_slides > 0 else 999999
+            else:
+                jump_mode = "goto"
+                expected_page = max(1, int(page or 1))
+                if total_slides > 0:
+                    expected_page = min(expected_page, total_slides)
+
+            if PREFER_KEYCODE_JUMP and is_play:
+                ok_k, err_k = self._send_nav_keycodes("Keynote", jump_mode, expected_page)
+                if not ok_k:
+                    ok_n, err_n, _, _, _ = self._keynote_jump_native(jump_mode, expected_page)
+                    if not ok_n:
+                        return {"type": "ack", "ok": False, "action": action, "message": f"Keynote 跳转失败: {err_k} / {err_n}"}
+            else:
+                ok_n, err_n, after_cur, after_tot, intended_num = self._keynote_jump_native(jump_mode, expected_page)
+                need_fallback = not ok_n
+                if ok_n and is_play and after_tot > 0 and after_cur != intended_num:
+                    need_fallback = True
+                if need_fallback:
+                    ok_k, err_k = self._send_nav_keycodes("Keynote", jump_mode, expected_page)
+                    if not ok_k and not ok_n:
+                        return {"type": "ack", "ok": False, "action": action, "message": f"Keynote 跳转失败: {err_n} / {err_k}"}
+
+            time.sleep(0.08)
+            return self._build_keynote_telemetry(resolved_path, "playing" if is_play else "opened")
+
+        return {"type": "ack", "ok": True, "action": action, "file_path": resolved_path, "page": page}
+
+    # ---------------- PowerPoint for Mac 状态查询与控制 ----------------
+    def _query_powerpoint_state(self) -> Tuple[bool, int, int]:
+        """
+        注意：PowerPoint for Mac AppleScript 字典中 slide show view 的当前页属性是
+        `current show position`（而非 `current position`），同时辅以 `slide index of slide of ssView` 兜底。
+        """
+        script = "\n".join([
+            'tell application "Microsoft PowerPoint"',
+            "    set totalSlides to 0",
+            "    set curSlide to 1",
+            "    set isPlaying to false",
+            "    if (count of presentations) > 0 then",
+            "        try",
+            "            set totalSlides to count of slides of active presentation",
+            "        end try",
+            "    end if",
+            "    if (count of slide show windows) > 0 then",
+            "        set isPlaying to true",
+            "        set ssView to slide show view of slide show window 1",
+            "        try",
+            "            set curSlide to current show position of ssView",
+            "        on error",
+            "            try",
+            "                set curSlide to slide index of slide of ssView",
+            "            end try",
+            "        end try",
+            "    else if (count of document windows) > 0 then",
+            "        try",
+            "            set curSlide to slide index of slide of view of document window 1",
+            "        end try",
+            "    end if",
+            '    return (isPlaying as string) & "|" & (curSlide as string) & "|" & (totalSlides as string)',
+            "end tell",
+        ])
+        ok, out = self._run_applescript(script)
+        if ok and "|" in out:
+            parts = out.split("|")
+            if len(parts) == 3:
+                is_play = parts[0].strip().lower() == "true"
+                try:
+                    cur = max(1, int(parts[1].strip()))
+                except Exception:
+                    cur = 1
+                try:
+                    tot = max(0, int(parts[2].strip()))
+                except Exception:
+                    tot = 0
+                return is_play, cur, tot
+        return False, 1, 0
+
+    def _build_powerpoint_telemetry(self, resolved_path: str, fallback_status: str) -> Dict[str, Any]:
+        is_play, cur, tot = self._query_powerpoint_state()
+        status = "playing" if is_play else fallback_status
+        return {
+            "type": "telemetry",
+            "telemetry": {
+                "active_file": resolved_path,
+                "status": status,
+                "current_page": cur,
+                "total_pages": tot,
+            },
+        }
+
+    def _powerpoint_jump_native(self, mode: str, page: Optional[int] = None) -> Tuple[bool, str, int, int]:
+        """
+        PowerPoint for Mac AppleScript 原生跳转：
+        - 放映态（slide show view）：
+          * 首页: go to first slide ssView
+          * 末页: go to last slide ssView
+          * 指定页: 先尝试 go to slide ssView number destNum（部分 Mac Office 版本在放映态不支持此命令，失败后自动交由物理键码 数字+回车 兜底）
+          * 当前页读取使用正确的属性 `current show position of ssView`
+        - 编辑态（document window view）：
+          * 直接使用 go to slide (view of document window 1) number destNum
+        """
+        read_ss_pos_block = [
+            "        set curPos to 1",
+            "        try",
+            "            set curPos to current show position of ssView",
+            "        on error",
+            "            try",
+            "                set curPos to slide index of slide of ssView",
+            "            end try",
+            "        end try",
+        ]
+
+        if mode == "first":
+            script = "\n".join([
+                'tell application "Microsoft PowerPoint"',
+                "    activate",
+                "    set totalSlides to 0",
+                "    if (count of presentations) > 0 then",
+                "        set totalSlides to count of slides of active presentation",
+                "    end if",
+                "    if (count of slide show windows) > 0 then",
+                "        set ssView to slide show view of slide show window 1",
+                "        go to first slide ssView",
+                *read_ss_pos_block,
+                '        return (curPos as string) & "|" & (totalSlides as string)',
+                "    else if (count of document windows) > 0 then",
+                "        go to slide (view of document window 1) number 1",
+                '        return "1|" & (totalSlides as string)',
+                "    else",
+                '        error "PowerPoint 未打开任何演示文稿"',
+                "    end if",
+                "end tell",
+            ])
+        elif mode == "last":
+            script = "\n".join([
+                'tell application "Microsoft PowerPoint"',
+                "    activate",
+                "    set totalSlides to 0",
+                "    if (count of presentations) > 0 then",
+                "        set totalSlides to count of slides of active presentation",
+                "    end if",
+                "    if (count of slide show windows) > 0 then",
+                "        set ssView to slide show view of slide show window 1",
+                "        go to last slide ssView",
+                *read_ss_pos_block,
+                '        return (curPos as string) & "|" & (totalSlides as string)',
+                "    else if (count of document windows) > 0 and totalSlides > 0 then",
+                "        go to slide (view of document window 1) number totalSlides",
+                '        return (totalSlides as string) & "|" & (totalSlides as string)',
+                "    else",
+                '        error "PowerPoint 未打开任何演示文稿"',
+                "    end if",
+                "end tell",
+            ])
+        else:
+            target_slide = max(1, int(page or 1))
+            script = "\n".join([
+                'tell application "Microsoft PowerPoint"',
+                "    activate",
+                "    set totalSlides to 0",
+                "    if (count of presentations) > 0 then",
+                "        set totalSlides to count of slides of active presentation",
+                "    end if",
+                f"    set destNum to {target_slide}",
+                "    if totalSlides > 0 and destNum > totalSlides then set destNum to totalSlides",
+                "    if destNum < 1 then set destNum to 1",
+                "    if (count of slide show windows) > 0 then",
+                "        set ssView to slide show view of slide show window 1",
+                "        go to slide ssView number destNum",
+                *read_ss_pos_block,
+                '        return (curPos as string) & "|" & (totalSlides as string)',
+                "    else if (count of document windows) > 0 then",
+                "        go to slide (view of document window 1) number destNum",
+                '        return (destNum as string) & "|" & (totalSlides as string)',
+                "    else",
+                '        error "PowerPoint 未打开任何演示文稿"',
+                "    end if",
+                "end tell",
+            ])
+
+        ok, out = self._run_applescript(script)
+        if ok and "|" in out:
+            parts = out.split("|")
+            try:
+                return True, "", int(parts[0].strip()), int(parts[1].strip())
+            except Exception:
+                return True, "", 1, 0
+        return False, out, 1, 0
+
+    def _execute_powerpoint_mac(self, action: str, file_path: Optional[str] = None, page: Optional[int] = None) -> Dict[str, Any]:
+        p = Path(file_path) if file_path else None
+        resolved_path = str(p.resolve()) if (p and p.exists()) else (file_path or "")
+        esc_name = self._escape_applescript_str(p.name) if p else ""
+
+        if action == "open":
+            if p and p.exists():
+                res = subprocess.run(
+                    ["open", "-a", "Microsoft PowerPoint", str(p.resolve())],
+                    capture_output=True,
+                    text=True,
+                )
+                if res.returncode != 0:
+                    return {"type": "ack", "ok": False, "action": action, "message": f"PowerPoint 打开失败: {res.stderr.strip()}"}
+                self._wait_for_powerpoint_pres(p.name, timeout=10.0)
+            else:
+                self._run_applescript('tell application "Microsoft PowerPoint" to activate')
+            return self._build_powerpoint_telemetry(resolved_path, "opened")
+
+        if action == "play":
+            if p and p.exists():
+                subprocess.run(["open", "-a", "Microsoft PowerPoint", str(p.resolve())], capture_output=True, text=True)
+                self._wait_for_powerpoint_pres(p.name, timeout=10.0)
+            if esc_name:
+                script = "\n".join([
+                    'tell application "Microsoft PowerPoint"',
+                    "    activate",
+                    "    try",
+                    f'        set targetPres to (first presentation whose name is "{esc_name}")',
+                    "        run slide show slide show settings of targetPres",
+                    "    on error",
+                    "        if (count of presentations) > 0 then",
+                    "            run slide show slide show settings of active presentation",
+                    "        end if",
+                    "    end try",
+                    "end tell",
+                ])
+            else:
+                script = "\n".join([
+                    'tell application "Microsoft PowerPoint"',
+                    "    activate",
+                    "    if (count of presentations) > 0 then",
+                    "        run slide show slide show settings of active presentation",
+                    "    end if",
+                    "end tell",
+                ])
+            ok, err = self._run_applescript(script)
+            if not ok:
+                return {"type": "ack", "ok": False, "action": action, "message": f"PowerPoint 放映失败: {err}"}
+            time.sleep(0.25)
+            return self._build_powerpoint_telemetry(resolved_path, "playing")
+
+        if action in ("stop_play", "exit"):
+            script = "\n".join([
+                'tell application "Microsoft PowerPoint"',
+                "    try",
+                "        if (count of slide show windows) > 0 then",
+                "            exit slide show slide show view of slide show window 1",
+                "        end if",
+                "    end try",
+                "end tell",
+            ])
+            ok, err = self._run_applescript(script)
+            if not ok:
+                return {"type": "ack", "ok": False, "action": action, "message": f"退出放映失败: {err}"}
+            return self._build_powerpoint_telemetry(resolved_path, "opened")
+
+        if action == "close":
+            if esc_name:
+                script = "\n".join([
+                    'tell application "Microsoft PowerPoint"',
+                    "    try",
+                    f'        close (first presentation whose name is "{esc_name}") saving no',
+                    "    on error",
+                    "        if (count of presentations) > 0 then",
+                    "            close active presentation saving no",
+                    "        end if",
+                    "    end try",
+                    "end tell",
+                ])
+            else:
+                script = "\n".join([
+                    'tell application "Microsoft PowerPoint"',
+                    "    if (count of presentations) > 0 then",
+                    "        close active presentation saving no",
+                    "    end if",
+                    "end tell",
+                ])
+            ok, err = self._run_applescript(script)
+            if not ok:
+                return {"type": "ack", "ok": False, "action": action, "message": f"关闭文件失败: {err}"}
+            return {
+                "type": "telemetry",
+                "telemetry": {
+                    "active_file": resolved_path,
+                    "status": "idle",
+                    "current_page": 1,
+                    "total_pages": 0,
+                },
+            }
+
+        if action in ("next", "prev"):
+            cmd = "go to next slide" if action == "next" else "go to previous slide"
+            script = "\n".join([
+                'tell application "Microsoft PowerPoint"',
+                "    activate",
+                "    if (count of slide show windows) > 0 then",
+                f"        {cmd} slide show view of slide show window 1",
+                "    end if",
+                "end tell",
+            ])
+            ok, err = self._run_applescript(script)
+            if not ok:
+                return {"type": "ack", "ok": False, "action": action, "message": f"PowerPoint 翻页失败: {err}"}
+            time.sleep(0.05)
+            return self._build_powerpoint_telemetry(resolved_path, "playing")
+
+        if action in ("first", "last", "goto"):
+            is_play, _, total_slides = self._query_powerpoint_state()
+            if action == "first" or (action == "goto" and int(page or 1) <= 1):
+                jump_mode = "first"
+                expected_page = 1
+            elif action == "last" or (action == "goto" and (int(page or 1) >= 999999 or (total_slides > 0 and int(page or 1) >= total_slides))):
+                jump_mode = "last"
+                expected_page = total_slides if total_slides > 0 else 999999
+            else:
+                jump_mode = "goto"
+                expected_page = max(1, int(page or 1))
+                if total_slides > 0:
+                    expected_page = min(expected_page, total_slides)
+
+            if PREFER_KEYCODE_JUMP and is_play:
+                ok_k, err_k = self._send_nav_keycodes("Microsoft PowerPoint", jump_mode, expected_page)
+                if not ok_k:
+                    ok_n, err_n, _, _ = self._powerpoint_jump_native(jump_mode, expected_page)
+                    if not ok_n:
+                        return {"type": "ack", "ok": False, "action": action, "message": f"PowerPoint 跳转失败: {err_k} / {err_n}"}
+            else:
+                ok_n, err_n, after_cur, after_tot = self._powerpoint_jump_native(jump_mode, expected_page)
+                need_fallback = not ok_n
+                if ok_n and is_play and after_tot > 0:
+                    target_check = 1 if jump_mode == "first" else (after_tot if jump_mode == "last" else min(expected_page, after_tot))
+                    if after_cur != target_check:
+                        need_fallback = True
+                if need_fallback and is_play:
+                    ok_k, err_k = self._send_nav_keycodes("Microsoft PowerPoint", jump_mode, expected_page)
+                    if not ok_k and not ok_n:
+                        return {"type": "ack", "ok": False, "action": action, "message": f"PowerPoint 跳转失败: {err_n} / {err_k}"}
+                elif not ok_n:
+                    return {"type": "ack", "ok": False, "action": action, "message": f"PowerPoint 跳转失败: {err_n}"}
+
+            time.sleep(0.08)
+            return self._build_powerpoint_telemetry(resolved_path, "playing" if is_play else "opened")
+
+        return {"type": "ack", "ok": True, "action": action, "file_path": resolved_path, "page": page}
+
+    def execute(self, action: str, file_path: Optional[str] = None, page: Optional[int] = None) -> Dict[str, Any]:
+        with self._lock:
+            if self._is_ppt_file(file_path):
+                return self._execute_powerpoint_mac(action, file_path, page)
+            return self._execute_keynote_mac(action, file_path, page)
+
+
+mac_presentation_controller = MacPresentationController()
+
+
+def execute_presentation_action(action: str, file_path: Optional[str] = None, page: Optional[int] = None) -> Dict[str, Any]:
+    sys_name = platform.system().lower()
+    print(f"[CMD] action={action} file={file_path} page={page} os={sys_name}")
+
+    if sys_name == "darwin":
+        return mac_presentation_controller.execute(action, file_path, page)
+
+    if sys_name == "windows" and file_path:
+        p = Path(file_path)
+        if p.exists() and action in ("open", "play"):
+            try:
+                os.startfile(str(p))  # type: ignore[attr-defined]
+            except Exception:
+                pass
+
+    return {
+        "type": "ack",
+        "ok": True,
+        "action": action,
+        "file_path": file_path,
+        "page": page,
+    }
+
+
+class ListenerHub:
+    def __init__(self) -> None:
+        self.watched_dir = ensure_watched_desktop_folder()
+        self.clients: Set[Any] = set()
+        self.loop: Optional[asyncio.AbstractEventLoop] = None
+
+    def refresh_and_build_tree(self) -> Dict[str, Any]:
+        self.watched_dir = ensure_watched_desktop_folder()
+        return build_tree_payload(self.watched_dir)
+
+    async def send_initial_sync(self, ws: Any) -> None:
+        info = get_machine_info(self.watched_dir)
+        tree_payload = self.refresh_and_build_tree()
+        await ws.send(json.dumps({"type": "register_machine", "machine": info}, ensure_ascii=False))
+        await ws.send(json.dumps(tree_payload, ensure_ascii=False))
+        print(f"[SYNC] 已推送终端信息 (IP: {info['ip']}) 与目录树 ({self.watched_dir})")
+
+    async def broadcast(self, payload: Dict[str, Any]) -> None:
+        if not self.clients:
+            return
+        msg = json.dumps(payload, ensure_ascii=False)
+        dead = []
+        for ws in list(self.clients):
+            try:
+                await ws.send(msg)
+            except Exception:
+                dead.append(ws)
+        for ws in dead:
+            self.clients.discard(ws)
+
+    async def handle_ws(self, ws: Any, path: Optional[str] = None) -> None:
+        self.clients.add(ws)
+        try:
+            await self.send_initial_sync(ws)
+            async for raw in ws:
+                try:
+                    data = json.loads(raw)
+                except Exception:
+                    continue
+                if not isinstance(data, dict):
+                    continue
+                msg_type = data.get("type") or data.get("action")
+                if msg_type == "ping":
+                    info = get_machine_info(self.watched_dir)
+                    pong_payload: Dict[str, Any] = {
+                        "type": "pong",
+                        "ip": info["ip"],
+                        "machine": info,
+                    }
+                    if "ts" in data:
+                        pong_payload["ts"] = data["ts"]
+                    if "seq" in data:
+                        pong_payload["seq"] = data["seq"]
+                    await ws.send(json.dumps(pong_payload, ensure_ascii=False))
+                elif msg_type in ("list_files", "refresh_files", "scan_files"):
+                    tree_payload = await asyncio.to_thread(self.refresh_and_build_tree)
+                    await ws.send(json.dumps(tree_payload, ensure_ascii=False))
+                    print(f"[TREE] 响应 {msg_type}，已发送 {self.watched_dir}")
+                elif msg_type in ("open", "play", "stop_play", "exit", "close", "next", "prev", "first", "last", "goto"):
+                    result = await asyncio.to_thread(
+                        execute_presentation_action,
+                        action=msg_type,
+                        file_path=data.get("file_path"),
+                        page=data.get("page"),
+                    )
+                    if isinstance(result, dict) and result.get("type") == "telemetry":
+                        result.setdefault("machine", get_machine_info(self.watched_dir))
+                    await ws.send(json.dumps(result, ensure_ascii=False))
+                    if msg_type == "close":
+                        await asyncio.sleep(0.3)
+                        tree_payload = await asyncio.to_thread(self.refresh_and_build_tree)
+                        await self.broadcast(tree_payload)
+        except Exception as exc:
+            print(f"[WS] 连接结束: {exc}")
+        finally:
+            self.clients.discard(ws)
+
+    async def watch_desktop_loop(self) -> None:
+        last_signature = ""
+        while True:
+            tree_payload = await asyncio.to_thread(self.refresh_and_build_tree)
+            sig = json.dumps(tree_payload["folders"], ensure_ascii=False)
+            if sig != last_signature:
+                last_signature = sig
+                await self.broadcast(tree_payload)
+            await asyncio.sleep(2.0)
+
+    def start_tcp_fallback_server(self) -> None:
+        def serve_tcp() -> None:
+            srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                srv.bind((WS_HOST, TCP_PORT))
+                srv.listen(8)
+            except Exception as exc:
+                print(f"[TCP] bind {TCP_PORT} skipped: {exc}")
+                return
+            while True:
+                try:
+                    conn, _ = srv.accept()
+                    with conn:
+                        buf = conn.recv(4096).decode("utf-8", errors="ignore").strip()
+                        if not buf:
+                            continue
+                        try:
+                            req = json.loads(buf)
+                            action = req.get("type") or req.get("action") or buf
+                            res = execute_presentation_action(action, req.get("file_path"), req.get("page"))
+                        except Exception:
+                            res = execute_presentation_action(buf)
+                        conn.sendall((json.dumps(res, ensure_ascii=False) + "\n").encode("utf-8"))
+                except Exception:
+                    continue
+
+        t = threading.Thread(target=serve_tcp, daemon=True)
+        t.start()
+
+    async def run(self) -> None:
+        self.loop = asyncio.get_running_loop()
+        self.start_tcp_fallback_server()
+        info = get_machine_info(self.watched_dir)
+        print("=" * 64)
+        print("  ShowAgentMac · 跨平台多机演示受控端 (Keynote / PowerPoint)")
+        print("=" * 64)
+        print(f"[VICREO LISTENER] 系统架构: {info['os']} ({info['arch']})")
+        print(f"[VICREO LISTENER] 本机主用局域网 IP: {info['ip']}")
+        print(f"[VICREO LISTENER] 全部可用 IPv4: {', '.join(info['ips'])}")
+        print(f"[VICREO LISTENER] 桌面监听目录: {self.watched_dir}")
+        print(f"[VICREO LISTENER] 主控端请填写: {info['ip']}:{WS_PORT}")
+        print(f"[VICREO LISTENER] WebSocket 地址: ws://{info['ip']}:{WS_PORT} (监听 {WS_HOST}:{WS_PORT})")
+        print("-" * 64)
+        print("[权限提示] 首次使用请在「系统设置 -> 隐私与安全性」中开启：")
+        print("  1. 自动化：允许 ShowAgentMac / 终端 控制 Keynote、Microsoft PowerPoint、System Events")
+        print("  2. 辅助功能：勾选 ShowAgentMac / 终端（确保 PowerPoint 自定义跳页键码兜底生效）")
+        print("=" * 64)
+        asyncio.create_task(self.watch_desktop_loop())
+        async with websockets.serve(self.handle_ws, WS_HOST, WS_PORT):
+            await asyncio.Future()
+
+
+if __name__ == "__main__":
+    hub = ListenerHub()
+    try:
+        asyncio.run(hub.run())
+    except KeyboardInterrupt:
+        print("\n[VICREO LISTENER] 已停止")
