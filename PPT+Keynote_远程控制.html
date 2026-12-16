@@ -3258,7 +3258,6 @@
 
         if (action === 'open') {
           targets.forEach(b => { b.isOpen = true; b.isPlaying = false; });
-          showToast(`${t('openFile')} (${sent})`, 'accent');
         } else if (action === 'play') {
           targets.forEach(b => { b.isOpen = true; b.isPlaying = true; });
           // 若当前按钮绑定了倒计时时长，全屏时自动载入待命（不自动开始计时）
@@ -3269,13 +3268,10 @@
               sendToMachine(tm.id, { type: 'set_duration', minutes: activeBtn.timerMinutes });
             }
           }
-          showToast(`${t('fullscreenPlay')} (${sent})`, 'live');
         } else if (action === 'exit') {
           targets.forEach(b => { b.isPlaying = false; });
-          showToast(t('exitPlay'), 'accent');
         } else if (action === 'close') {
           targets.forEach(b => { b.isPlaying = false; b.isOpen = false; b.currentPage = 1; });
-          showToast(t('closeFile'), 'accent');
         }
         renderAll();
       }
