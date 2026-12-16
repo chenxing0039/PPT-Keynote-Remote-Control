@@ -139,6 +139,101 @@ def estimate_pages(file_path: Path) -> int:
     return 0
 
 
+_THUMBNAIL_CACHE: Dict[str, Tuple[float, int, str]] = {}
+
+
+def _compress_thumb_bytes(raw: bytes, mime: str) -> Tuple[bytes, str]:
+    if len(raw) <= 48 * 1024:
+        return raw, mime
+    try:
+        from io import BytesIO
+        from PIL import Image
+
+        with Image.open(BytesIO(raw)) as im:
+            im = im.convert("RGB")
+            im.thumbnail((420, 260))
+            buf = BytesIO()
+            im.save(buf, format="JPEG", quality=75, optimize=True)
+            return buf.getvalue(), "image/jpeg"
+    except Exception:
+        return raw, mime
+
+
+def extract_slide_thumbnail(file_path: Path) -> str:
+    """提取 .pptx / .ppsx / .key 内置首页缩略图（base64 data URI），带 mtime 缓存且严格限流。"""
+    ext = file_path.suffix.lower()
+    if ext not in {".pptx", ".ppsx", ".key"}:
+        return ""
+    try:
+        resolved = str(file_path.resolve())
+        st = file_path.stat()
+        mtime = st.st_mtime
+        fsize = st.st_size
+    except Exception:
+        return ""
+
+    cached = _THUMBNAIL_CACHE.get(resolved)
+    if cached and cached[0] == mtime and cached[1] == fsize:
+        return cached[2]
+
+    import base64
+    import zipfile
+
+    raw_bytes: Optional[bytes] = None
+    mime = "image/jpeg"
+
+    try:
+        if ext in {".pptx", ".ppsx"} and file_path.is_file():
+            with zipfile.ZipFile(file_path, "r") as zf:
+                names_lower = {n.lower(): n for n in zf.namelist()}
+                for cand in ("docprops/thumbnail.jpeg", "docprops/thumbnail.jpg", "docprops/thumbnail.png"):
+                    hit = names_lower.get(cand)
+                    if hit:
+                        raw_bytes = zf.read(hit)
+                        mime = "image/png" if hit.lower().endswith(".png") else "image/jpeg"
+                        break
+        elif ext == ".key":
+            key_candidates = (
+                "preview-web.jpg",
+                "preview.jpg",
+                "quicklook/thumbnail.jpg",
+                "quicklook/preview.jpg",
+                "preview-micro.jpg",
+                "preview.png",
+            )
+            if file_path.is_dir():
+                for cand in key_candidates:
+                    for rel in (cand, cand.title(), "QuickLook/Thumbnail.jpg", "QuickLook/Preview.jpg"):
+                        p = file_path / rel
+                        if p.exists() and p.is_file():
+                            raw_bytes = p.read_bytes()
+                            mime = "image/png" if p.suffix.lower() == ".png" else "image/jpeg"
+                            break
+                    if raw_bytes:
+                        break
+            elif file_path.is_file():
+                with zipfile.ZipFile(file_path, "r") as zf:
+                    names_lower = {n.lower(): n for n in zf.namelist()}
+                    for cand in key_candidates:
+                        hit = names_lower.get(cand)
+                        if hit:
+                            raw_bytes = zf.read(hit)
+                            mime = "image/png" if hit.lower().endswith(".png") else "image/jpeg"
+                            break
+    except Exception:
+        raw_bytes = None
+
+    data_uri = ""
+    if raw_bytes:
+        raw_bytes, mime = _compress_thumb_bytes(raw_bytes, mime)
+        if len(raw_bytes) <= 220 * 1024:
+            b64 = base64.b64encode(raw_bytes).decode("ascii")
+            data_uri = f"data:{mime};base64,{b64}"
+
+    _THUMBNAIL_CACHE[resolved] = (mtime, fsize, data_uri)
+    return data_uri
+
+
 def scan_directory_tree(root_dir: Path, prefix: str = "") -> List[Dict[str, Any]]:
     nodes: List[Dict[str, Any]] = []
     try:
@@ -155,13 +250,17 @@ def scan_directory_tree(root_dir: Path, prefix: str = "") -> List[Dict[str, Any]
         rel_id = f"{prefix}/{entry.name}" if prefix else entry.name
         # macOS 上 .key 可能是单文件也可能是包目录（bundle），需优先识别后缀
         if entry.suffix.lower() in SUPPORTED_EXTS and (entry.is_file() or entry.suffix.lower() == ".key"):
-            nodes.append({
+            node: Dict[str, Any] = {
                 "id": f"file_{rel_id}",
                 "type": "file",
                 "name": entry.name,
                 "path": str(entry.resolve()),
                 "pages": estimate_pages(entry) if entry.is_file() else 0,
-            })
+            }
+            thumb = extract_slide_thumbnail(entry)
+            if thumb:
+                node["thumbnail"] = thumb
+            nodes.append(node)
         elif entry.is_dir():
             children = scan_directory_tree(entry, rel_id)
             nodes.append({
@@ -1655,9 +1754,23 @@ class ListenerHub:
         def serve_http() -> None:
             from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+            config_file = get_state_file_path().parent / ".showagent_web_config.json"
+
             class ControllerHandler(BaseHTTPRequestHandler):
                 def do_GET(self) -> None:  # noqa: N802
                     req_path = self.path.split("?", 1)[0]
+                    if req_path == "/api/config":
+                        try:
+                            raw = config_file.read_bytes() if config_file.exists() else b"{}"
+                            self.send_response(200)
+                            self.send_header("Content-Type", "application/json; charset=utf-8")
+                            self.send_header("Content-Length", str(len(raw)))
+                            self.send_header("Cache-Control", "no-store")
+                            self.end_headers()
+                            self.wfile.write(raw)
+                        except Exception as exc:
+                            self.send_error(500, f"Config read error: {exc}")
+                        return
                     if req_path in ("/", "/index.html", f"/{CONTROLLER_HTML_NAME}"):
                         try:
                             data = html_path.read_bytes()
@@ -1669,6 +1782,34 @@ class ListenerHub:
                             self.wfile.write(data)
                         except Exception as exc:
                             self.send_error(500, f"Read error: {exc}")
+                        return
+                    self.send_error(404, "Not Found")
+
+                def do_POST(self) -> None:  # noqa: N802
+                    req_path = self.path.split("?", 1)[0]
+                    if req_path == "/api/config":
+                        try:
+                            length = int(self.headers.get("Content-Length", "0") or 0)
+                            if length <= 0 or length > 2 * 1024 * 1024:
+                                self.send_error(400, "Invalid payload size")
+                                return
+                            body = self.rfile.read(length)
+                            parsed = json.loads(body.decode("utf-8"))
+                            if not isinstance(parsed, dict):
+                                self.send_error(400, "JSON object required")
+                                return
+                            config_file.write_text(
+                                json.dumps(parsed, ensure_ascii=False, indent=2),
+                                encoding="utf-8",
+                            )
+                            resp = b'{"ok":true}'
+                            self.send_response(200)
+                            self.send_header("Content-Type", "application/json; charset=utf-8")
+                            self.send_header("Content-Length", str(len(resp)))
+                            self.end_headers()
+                            self.wfile.write(resp)
+                        except Exception as exc:
+                            self.send_error(500, f"Config save error: {exc}")
                         return
                     self.send_error(404, "Not Found")
 
