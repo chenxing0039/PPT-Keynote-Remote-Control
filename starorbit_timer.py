@@ -500,7 +500,7 @@ def run_macos_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
     # ---------- 2. 主屏可缩放控台预览窗 ----------
     primary = screens[0] if screens else NSScreen.mainScreen()
     pfr = primary.frame()
-    init_pw, init_ph = 540.0, 350.0
+    init_pw, init_ph = 580.0, 450.0
     px = pfr.origin.x + (pfr.size.width - init_pw) / 2.0
     py = pfr.origin.y + (pfr.size.height - init_ph) / 2.0
     # styleMask: Titled(1) | Closable(2) | Miniaturizable(4) | Resizable(8) = 15
@@ -508,12 +508,12 @@ def run_macos_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
         NSMakeRect(px, py, init_pw, init_ph), 15, NSBackingStoreBuffered, False
     )
     preview_win.setTitle_(f"星轨演讲倒计时 · 控台预览（{get_local_ip()}:{WS_PORT}）")
-    preview_win.setMinSize_(NSMakeSize(440.0, 290.0))
+    preview_win.setMinSize_(NSMakeSize(480.0, 390.0))
     preview_win.setReleasedWhenClosed_(False)
     preview_win.setBackgroundColor_(NSColor.colorWithCalibratedRed_green_blue_alpha_(0.05, 0.07, 0.11, 1.0))
 
     pcontent = preview_win.contentView()
-    DOCK_H = 122.0
+    DOCK_H = 196.0
 
     # 顶部实时监看黑屏区
     monitor_box = NSView.alloc().initWithFrame_(NSMakeRect(12, DOCK_H + 8, init_pw - 24, init_ph - DOCK_H - 20))
@@ -550,11 +550,11 @@ def run_macos_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
     dock_view = NSView.alloc().initWithFrame_(NSMakeRect(0, 0, init_pw, DOCK_H))
     pcontent.addSubview_(dock_view)
 
-    def make_btn(title: str, action: str, target: Any, tag: int = 0) -> Any:
-        b = NSButton.alloc().initWithFrame_(NSMakeRect(0, 0, 68, 26))
+    def make_btn(title: str, action: str, target: Any, tag: int = 0, font_sz: float = 13.0) -> Any:
+        b = NSButton.alloc().initWithFrame_(NSMakeRect(0, 0, 68, 28))
         b.setTitle_(title)
         b.setBezelStyle_(NSBezelStyleRounded)
-        b.setFont_(NSFont.systemFontOfSize_(12.0))
+        b.setFont_(NSFont.boldSystemFontOfSize_(font_sz))
         b.setTarget_(target)
         b.setAction_(action)
         b.setTag_(tag)
@@ -608,6 +608,21 @@ def run_macos_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
             app.activateIgnoringOtherApps_(True)
             win_shown_state[0] = True
             server.broadcast_now()
+
+        def actPresetMin_(self, sender: Any) -> None:
+            mins = int(sender.tag())
+            if mins > 0:
+                engine.set_duration(mins * 60.0, auto_ready=True)
+                server.broadcast_now()
+
+        def actSetCustomMin_(self, _sender: Any) -> None:
+            try:
+                mins = float(str(custom_min_input.stringValue() or "0").strip())
+                if mins > 0:
+                    engine.set_duration(mins * 60.0, auto_ready=True)
+                    server.broadcast_now()
+            except Exception:
+                pass
 
         def actStart_(self, _sender: Any) -> None:
             engine.start()
@@ -707,40 +722,61 @@ def run_macos_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
     delegate = TimerMenuDelegate.alloc().init()
     preview_win.setDelegate_(delegate)
 
-    # Row 1: 快捷控制按钮
-    ctrl_btns = [
-        make_btn("▶ 开始", "actStart:", delegate),
-        make_btn("⏸ 暂停", "actPause:", delegate),
-        make_btn("⏹ 重置", "actStop:", delegate),
-        make_btn("-1分", "actSubMin:", delegate),
-        make_btn("+1分", "actAddMin:", delegate),
-        make_btn("大屏开/关", "toggleWindowOpen:", delegate),
-    ]
-    for b in ctrl_btns:
+    # Row 1 (顶部): 5 / 10 / 20 / 30 分
+    preset_row1 = [make_btn(f"{m}分", "actPresetMin:", delegate, tag=m, font_sz=13.0) for m in (5, 10, 20, 30)]
+    for b in preset_row1:
         dock_view.addSubview_(b)
 
-    # Row 2: 颜色自定义按钮
-    color_lbl = build_label(NSMakeRect(12, 48, 42, 22), 12.0, bold=False, align=NSTextAlignmentLeft)
+    # Row 2: 40 / 50 / 60 分 + 紧凑短自定义输入框 & 设定
+    preset_row2 = [make_btn(f"{m}分", "actPresetMin:", delegate, tag=m, font_sz=13.0) for m in (40, 50, 60)]
+    for b in preset_row2:
+        dock_view.addSubview_(b)
+    custom_min_input = NSTextField.alloc().initWithFrame_(NSMakeRect(0, 0, 52, 26))
+    custom_min_input.setStringValue_("15")
+    custom_min_input.setAlignment_(NSTextAlignmentCenter)
+    custom_min_input.setFont_(NSFont.boldSystemFontOfSize_(13.0))
+    custom_min_input.setTarget_(delegate)
+    custom_min_input.setAction_("actSetCustomMin:")
+    dock_view.addSubview_(custom_min_input)
+    btn_set_custom = make_btn("设定", "actSetCustomMin:", delegate, font_sz=12.5)
+    dock_view.addSubview_(btn_set_custom)
+
+    # Row 3: -1分 / +1分 + 数字色
+    btn_sub_min = make_btn("-1分", "actSubMin:", delegate, font_sz=12.5)
+    btn_add_min = make_btn("+1分", "actAddMin:", delegate, font_sz=12.5)
+    dock_view.addSubview_(btn_sub_min)
+    dock_view.addSubview_(btn_add_min)
+
+    color_lbl = build_label(NSMakeRect(0, 0, 42, 22), 12.0, bold=True, align=NSTextAlignmentLeft)
     color_lbl.setStringValue_("颜色:")
     color_lbl.setTextColor_(NSColor.colorWithCalibratedWhite_alpha_(0.78, 1.0))
     dock_view.addSubview_(color_lbl)
 
     color_btns = []
     for idx, (cname, _chex) in enumerate(COLOR_PRESETS):
-        cb = make_btn(cname, "actPickColor:", delegate, tag=idx)
+        cb = make_btn(cname, "actPickColor:", delegate, tag=idx, font_sz=11.0)
         dock_view.addSubview_(cb)
         color_btns.append(cb)
 
-    # Row 3: 发文字到屏幕
-    msg_input = NSTextField.alloc().initWithFrame_(NSMakeRect(12, 12, 340, 24))
-    msg_input.setPlaceholderString_("输入给嘉宾看的提示文字（如：请加快节奏 / 还有最后1分钟）")
-    msg_input.setFont_(NSFont.systemFontOfSize_(12.0))
+    # Row 4: 主控大键（开始 / 暂停 / 重置 / 大屏开·关）
+    ctrl_btns = [
+        make_btn("▶ 开始", "actStart:", delegate, font_sz=14.0),
+        make_btn("⏸ 暂停", "actPause:", delegate, font_sz=14.0),
+        make_btn("↺ 重置", "actStop:", delegate, font_sz=14.0),
+        make_btn("大屏开/关", "toggleWindowOpen:", delegate, font_sz=13.0),
+    ]
+    for b in ctrl_btns:
+        dock_view.addSubview_(b)
+
+    # Row 5 (最底): 纯空白发文字框 + 发送 + 清除
+    msg_input = NSTextField.alloc().initWithFrame_(NSMakeRect(12, 10, 340, 26))
+    msg_input.setFont_(NSFont.systemFontOfSize_(13.0))
     msg_input.setTarget_(delegate)
     msg_input.setAction_("actSendMsg:")
     dock_view.addSubview_(msg_input)
 
-    btn_send_msg = make_btn("发送", "actSendMsg:", delegate)
-    btn_clr_msg = make_btn("清空", "actClearMsg:", delegate)
+    btn_send_msg = make_btn("发送", "actSendMsg:", delegate, font_sz=13.0)
+    btn_clr_msg = make_btn("清除", "actClearMsg:", delegate, font_sz=13.0)
     dock_view.addSubview_(btn_send_msg)
     dock_view.addSubview_(btn_clr_msg)
 
@@ -762,24 +798,44 @@ def run_macos_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
         p_msg_label.setFrame_(NSMakeRect(12, 8, mon_w - 24, max(22.0, mon_h * 0.14)))
 
         dock_view.setFrame_(NSMakeRect(0, 0, cw, DOCK_H))
-        # Row 1 (y=86)
-        n1 = len(ctrl_btns)
         gap = 6.0
-        bw1 = (cw - 24.0 - gap * (n1 - 1)) / n1
-        for i, b in enumerate(ctrl_btns):
-            b.setFrame_(NSMakeRect(12.0 + i * (bw1 + gap), 86, bw1, 26))
+        col_w = (cw - 24.0 - gap * 3.0) / 4.0
 
-        # Row 2 (y=48)
-        color_lbl.setFrame_(NSMakeRect(12, 49, 40, 22))
-        n2 = len(color_btns)
-        bw2 = (cw - 64.0 - gap * (n2 - 1)) / n2
+        # Row 1 (y=160): 5/10/20/30分
+        for i, b in enumerate(preset_row1):
+            b.setFrame_(NSMakeRect(12.0 + i * (col_w + gap), 160, col_w, 30))
+
+        # Row 2 (y=124): 40/50/60分 + 紧凑自定义[15][设定]
+        for i, b in enumerate(preset_row2):
+            b.setFrame_(NSMakeRect(12.0 + i * (col_w + gap), 124, col_w, 30))
+        c4_x = 12.0 + 3.0 * (col_w + gap)
+        set_w = min(56.0, col_w * 0.48)
+        inp_w = max(36.0, col_w - set_w - 4.0)
+        custom_min_input.setFrame_(NSMakeRect(c4_x, 126, inp_w, 26))
+        btn_set_custom.setFrame_(NSMakeRect(c4_x + inp_w + 4.0, 124, set_w, 30))
+
+        # Row 3 (y=88): -1分 / +1分 + 颜色预设
+        adj_w = 58.0
+        btn_sub_min.setFrame_(NSMakeRect(12.0, 88, adj_w, 28))
+        btn_add_min.setFrame_(NSMakeRect(12.0 + adj_w + 5.0, 88, adj_w, 28))
+        clr_start = 12.0 + (adj_w + 5.0) * 2.0 + 4.0
+        color_lbl.setFrame_(NSMakeRect(clr_start, 90, 36, 22))
+        n_clr = len(color_btns)
+        clr_avail = max(120.0, cw - 12.0 - (clr_start + 38.0))
+        cb_w = (clr_avail - 3.0 * (n_clr - 1)) / n_clr
         for i, b in enumerate(color_btns):
-            b.setFrame_(NSMakeRect(54.0 + i * (bw2 + gap), 48, bw2, 24))
+            b.setFrame_(NSMakeRect(clr_start + 38.0 + i * (cb_w + 3.0), 89, cb_w, 26))
 
-        # Row 3 (y=12)
-        btn_clr_msg.setFrame_(NSMakeRect(cw - 68, 11, 56, 26))
-        btn_send_msg.setFrame_(NSMakeRect(cw - 130, 11, 58, 26))
-        msg_input.setFrame_(NSMakeRect(12, 12, max(120.0, cw - 148), 24))
+        # Row 4 (y=46): ▶ 开始 / ⏸ 暂停 / ↺ 重置 / 大屏开/关
+        n4 = len(ctrl_btns)
+        bw4 = (cw - 24.0 - gap * (n4 - 1)) / n4
+        for i, b in enumerate(ctrl_btns):
+            b.setFrame_(NSMakeRect(12.0 + i * (bw4 + gap), 46, bw4, 34))
+
+        # Row 5 (y=10): 纯空白发文字框 + 发送 + 清除
+        btn_clr_msg.setFrame_(NSMakeRect(cw - 68, 9, 56, 28))
+        btn_send_msg.setFrame_(NSMakeRect(cw - 130, 9, 58, 28))
+        msg_input.setFrame_(NSMakeRect(12, 10, max(120.0, cw - 148), 26))
 
     layout_preview()
     preview_win.makeKeyAndOrderFront_(None)
@@ -847,8 +903,9 @@ def run_macos_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
         big_win, preview_win, status_item, menu, delegate, ui_timer,
         time_label, track_view, fill_view, msg_label,
         monitor_box, p_status_label, p_time_label, p_track, p_fill, p_msg_label,
-        dock_view, msg_input, btn_send_msg, btn_clr_msg, color_lbl,
-        *ctrl_btns, *color_btns,
+        dock_view, custom_min_input, btn_set_custom, btn_sub_min, btn_add_min,
+        msg_input, btn_send_msg, btn_clr_msg, color_lbl,
+        *preset_row1, *preset_row2, *ctrl_btns, *color_btns,
     ])
     app.run()
 
@@ -884,8 +941,8 @@ def run_windows_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
     # ---------- 1. 主屏可缩放控台预览窗（root） ----------
     root = tk.Tk()
     root.title(f"星轨演讲倒计时 · 控台预览（{get_local_ip()}:{WS_PORT}）")
-    root.geometry("560x370")
-    root.minsize(440, 300)
+    root.geometry("600x470")
+    root.minsize(500, 410)
     root.configure(bg="#0c121e")
 
     def on_preview_close() -> None:
@@ -897,19 +954,28 @@ def run_windows_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
     p_canvas = tk.Canvas(root, bg="#000000", highlightthickness=1, highlightbackground="#254060")
     p_canvas.pack(fill="both", expand=True, padx=10, pady=(10, 6))
 
-    # 底部固定操控栏
+    # 底部固定操控栏（与网页倒计时区完全一致排版）
     dock = tk.Frame(root, bg="#0c121e")
     dock.pack(fill="x", padx=10, pady=(0, 10))
-
-    # Row 1: 快捷控制按钮
-    row1 = tk.Frame(dock, bg="#0c121e")
-    row1.pack(fill="x", pady=(0, 6))
 
     btn_style = {
         "bg": "#1a2538", "fg": "#eef4ff", "activebackground": "#283955",
         "activeforeground": "#ffffff", "relief": "flat", "bd": 0,
-        "font": ("Microsoft YaHei UI", 9, "bold"), "padx": 8, "pady": 4, "cursor": "hand2",
+        "font": ("Microsoft YaHei UI", 10, "bold"), "padx": 8, "pady": 5, "cursor": "hand2",
     }
+
+    def do_preset(mins: int) -> None:
+        engine.set_duration(mins * 60.0, auto_ready=True)
+        server.broadcast_now()
+
+    def do_set_custom(_event: Any = None) -> None:
+        try:
+            mins = float(custom_min_entry.get().strip() or "0")
+            if mins > 0:
+                engine.set_duration(mins * 60.0, auto_ready=True)
+                server.broadcast_now()
+        except Exception:
+            pass
 
     def do_start() -> None:
         engine.start()
@@ -939,25 +1005,41 @@ def run_windows_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
     def do_toggle_top() -> None:
         root.attributes("-topmost", bool(top_var.get()))
 
-    tk.Button(row1, text="▶ 开始", bg="#0284c7", fg="#ffffff", activebackground="#0369a1",
-              activeforeground="#ffffff", relief="flat", font=("Microsoft YaHei UI", 9, "bold"),
-              padx=10, pady=4, cursor="hand2", command=do_start).pack(side="left", padx=(0, 4))
-    tk.Button(row1, text="⏸ 暂停", command=do_pause, **btn_style).pack(side="left", padx=2)
-    tk.Button(row1, text="⏹ 重置", command=do_stop, **btn_style).pack(side="left", padx=2)
-    tk.Button(row1, text="-1分", command=lambda: do_adj(-60), **btn_style).pack(side="left", padx=2)
-    tk.Button(row1, text="+1分", command=lambda: do_adj(60), **btn_style).pack(side="left", padx=2)
-    tk.Button(row1, text="大屏开/关", command=do_toggle_big, **btn_style).pack(side="left", padx=2)
-    tk.Checkbutton(
-        row1, text="置顶", variable=top_var, command=do_toggle_top,
-        bg="#0c121e", fg="#cbd5e1", selectcolor="#1a2538",
-        activebackground="#0c121e", activeforeground="#ffffff",
-        font=("Microsoft YaHei UI", 9),
-    ).pack(side="right")
+    # Row 1: 5 / 10 / 20 / 30 分
+    r_p1 = tk.Frame(dock, bg="#0c121e")
+    r_p1.pack(fill="x", pady=(0, 5))
+    for i, m in enumerate((5, 10, 20, 30)):
+        r_p1.columnconfigure(i, weight=1, uniform="p1")
+        tk.Button(r_p1, text=f"{m}分", command=lambda mm=m: do_preset(mm), **btn_style).grid(row=0, column=i, sticky="ew", padx=(0 if i == 0 else 3, 0))
 
-    # Row 2: 自定义倒计时数字颜色
-    row2 = tk.Frame(dock, bg="#0c121e")
-    row2.pack(fill="x", pady=(0, 6))
-    tk.Label(row2, text="颜色:", bg="#0c121e", fg="#94a3b8", font=("Microsoft YaHei UI", 9)).pack(side="left", padx=(0, 4))
+    # Row 2: 40 / 50 / 60 分 + 紧凑短自定义输入框 & 设定
+    r_p2 = tk.Frame(dock, bg="#0c121e")
+    r_p2.pack(fill="x", pady=(0, 5))
+    for i, m in enumerate((40, 50, 60)):
+        r_p2.columnconfigure(i, weight=1, uniform="p2")
+        tk.Button(r_p2, text=f"{m}分", command=lambda mm=m: do_preset(mm), **btn_style).grid(row=0, column=i, sticky="ew", padx=(0 if i == 0 else 3, 0))
+    r_p2.columnconfigure(3, weight=1, uniform="p2")
+    custom_box = tk.Frame(r_p2, bg="#141e30")
+    custom_box.grid(row=0, column=3, sticky="ew", padx=(3, 0))
+    custom_min_entry = tk.Entry(
+        custom_box, width=4, bg="#0d1422", fg="#f8fafc", insertbackground="#38bdf8",
+        justify="center", relief="flat", font=("Consolas", 11, "bold"),
+    )
+    custom_min_entry.insert(0, "15")
+    custom_min_entry.pack(side="left", fill="both", expand=True, padx=(2, 2), pady=2)
+    custom_min_entry.bind("<Return>", do_set_custom)
+    tk.Button(
+        custom_box, text="设定", bg="#0284c7", fg="#ffffff", activebackground="#0369a1",
+        activeforeground="#ffffff", relief="flat", font=("Microsoft YaHei UI", 9, "bold"),
+        padx=8, pady=4, cursor="hand2", command=do_set_custom,
+    ).pack(side="right", padx=(0, 2), pady=2)
+
+    # Row 3: -1分 / +1分 + 数字颜色
+    r_mid = tk.Frame(dock, bg="#0c121e")
+    r_mid.pack(fill="x", pady=(0, 6))
+    tk.Button(r_mid, text="-1分", command=lambda: do_adj(-60), **btn_style).pack(side="left", padx=(0, 4))
+    tk.Button(r_mid, text="+1分", command=lambda: do_adj(60), **btn_style).pack(side="left", padx=(0, 10))
+    tk.Label(r_mid, text="颜色:", bg="#0c121e", fg="#94a3b8", font=("Microsoft YaHei UI", 9, "bold")).pack(side="left", padx=(0, 4))
 
     def pick_preset_color(hx: str) -> None:
         engine.set_text_color(hx)
@@ -971,26 +1053,57 @@ def run_windows_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
 
     for cname, chex in COLOR_PRESETS:
         sw_bg = chex or "#f8fafc"
-        sw_fg = "#0b111c"
         tk.Button(
-            row2, text=cname, bg=sw_bg, fg=sw_fg, relief="flat",
-            font=("Microsoft YaHei UI", 8, "bold"), padx=6, pady=2, cursor="hand2",
-            command=lambda h=chex: pick_preset_color(h),
-        ).pack(side="left", padx=2)
+            r_mid, text="●", bg="#0c121e", fg=sw_bg, activebackground="#1a2538",
+            activeforeground=sw_bg, relief="flat", font=("Microsoft YaHei UI", 12, "bold"),
+            padx=3, pady=0, cursor="hand2", command=lambda h=chex: pick_preset_color(h),
+        ).pack(side="left", padx=1)
     tk.Button(
-        row2, text="自定义...", bg="#1e293b", fg="#e2e8f0", relief="flat",
-        font=("Microsoft YaHei UI", 8), padx=6, pady=2, cursor="hand2",
+        r_mid, text="自定义", bg="#1e293b", fg="#e2e8f0", relief="flat",
+        font=("Microsoft YaHei UI", 8, "bold"), padx=6, pady=3, cursor="hand2",
         command=pick_custom_color,
     ).pack(side="left", padx=(4, 0))
+    tk.Checkbutton(
+        r_mid, text="置顶", variable=top_var, command=do_toggle_top,
+        bg="#0c121e", fg="#cbd5e1", selectcolor="#1a2538",
+        activebackground="#0c121e", activeforeground="#ffffff",
+        font=("Microsoft YaHei UI", 9),
+    ).pack(side="right")
 
-    # Row 3: 临时发文字到屏幕
-    row3 = tk.Frame(dock, bg="#0c121e")
-    row3.pack(fill="x")
+    # Row 4: 主控大键（开始 / 暂停 / 重置 / 大屏开·关）
+    r_ctrl = tk.Frame(dock, bg="#0c121e")
+    r_ctrl.pack(fill="x", pady=(0, 6))
+    for i in range(4):
+        r_ctrl.columnconfigure(i, weight=1, uniform="ctrl")
+    tk.Button(
+        r_ctrl, text="▶ 开始", bg="#10b981", fg="#ffffff", activebackground="#059669",
+        activeforeground="#ffffff", relief="flat", font=("Microsoft YaHei UI", 11, "bold"),
+        pady=7, cursor="hand2", command=do_start,
+    ).grid(row=0, column=0, sticky="ew", padx=(0, 4))
+    tk.Button(
+        r_ctrl, text="⏸ 暂停", bg="#263348", fg="#f8fafc", activebackground="#334561",
+        activeforeground="#ffffff", relief="flat", font=("Microsoft YaHei UI", 11, "bold"),
+        pady=7, cursor="hand2", command=do_pause,
+    ).grid(row=0, column=1, sticky="ew", padx=2)
+    tk.Button(
+        r_ctrl, text="↺ 重置", bg="#451a26", fg="#fda4af", activebackground="#5c2131",
+        activeforeground="#ffffff", relief="flat", font=("Microsoft YaHei UI", 11, "bold"),
+        pady=7, cursor="hand2", command=do_stop,
+    ).grid(row=0, column=2, sticky="ew", padx=2)
+    tk.Button(
+        r_ctrl, text="大屏开/关", bg="#1a2538", fg="#7dd3fc", activebackground="#263854",
+        activeforeground="#ffffff", relief="flat", font=("Microsoft YaHei UI", 10, "bold"),
+        pady=7, cursor="hand2", command=do_toggle_big,
+    ).grid(row=0, column=3, sticky="ew", padx=(4, 0))
+
+    # Row 5: 纯空白发文字框 + 发送 + 清除
+    r_msg = tk.Frame(dock, bg="#0c121e")
+    r_msg.pack(fill="x")
     msg_entry = tk.Entry(
-        row3, bg="#141e30", fg="#f8fafc", insertbackground="#38bdf8",
-        relief="flat", font=("Microsoft YaHei UI", 9),
+        r_msg, bg="#141e30", fg="#f8fafc", insertbackground="#38bdf8",
+        relief="flat", font=("Microsoft YaHei UI", 10),
     )
-    msg_entry.pack(side="left", fill="x", expand=True, ipady=4, padx=(0, 6))
+    msg_entry.pack(side="left", fill="x", expand=True, ipady=5, padx=(0, 6))
 
     def do_send_msg(_event: Any = None) -> None:
         engine.set_message(msg_entry.get())
@@ -1002,10 +1115,12 @@ def run_windows_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
         server.broadcast_now()
 
     msg_entry.bind("<Return>", do_send_msg)
-    tk.Button(row3, text="发送提示", bg="#0284c7", fg="#ffffff", relief="flat",
-              font=("Microsoft YaHei UI", 9, "bold"), padx=10, pady=3, cursor="hand2",
-              command=do_send_msg).pack(side="left", padx=(0, 4))
-    tk.Button(row3, text="清空", command=do_clear_msg, **btn_style).pack(side="left")
+    tk.Button(
+        r_msg, text="发送", bg="#0284c7", fg="#ffffff", relief="flat",
+        font=("Microsoft YaHei UI", 10, "bold"), padx=12, pady=4, cursor="hand2",
+        command=do_send_msg,
+    ).pack(side="left", padx=(0, 4))
+    tk.Button(r_msg, text="清除", command=do_clear_msg, **btn_style).pack(side="left")
 
     # ---------- 2. 扩展屏全屏大屏窗口（Toplevel） ----------
     big_win = tk.Toplevel(root)

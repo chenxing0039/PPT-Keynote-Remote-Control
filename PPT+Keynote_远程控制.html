@@ -567,41 +567,90 @@
       align-items: center;
       justify-content: space-between;
       gap: 6px;
-      font-size: 12px;
+      font-size: 14.5px;
       font-weight: 800;
     }
-    .tm-grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-    .tm-grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
-    .tm-row { display: flex; align-items: center; gap: 5px; }
-    .tm-btn {
-      height: 28px;
-      padding: 0 6px;
-      border-radius: 7px;
-      font-size: 11.5px;
+    .tm-grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+    .tm-grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+    .tm-row { display: flex; align-items: center; gap: 6px; }
+    .tm-custom-cell {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+      padding: 2px 3px;
+      border-radius: 8px;
+      background: var(--bg-inset);
+      border: 1px solid var(--border-soft);
+    }
+    .tm-custom-cell .tm-short-input {
+      width: 0;
+      flex: 1 1 34px;
+      min-width: 28px;
+      height: 30px;
+      padding: 0 5px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.25);
+      color: var(--text-main);
+      font-size: 13.5px;
       font-weight: 700;
+      text-align: center;
+      outline: none;
+    }
+    .tm-custom-cell .tm-short-input:focus { border-color: var(--border-strong); }
+    .tm-custom-cell .tm-set-btn {
+      height: 30px;
+      padding: 0 7px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .tm-mid-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .tm-adj-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1 1 120px;
+    }
+    .tm-adj-group .tm-btn { flex: 1; }
+    .tm-btn {
+      height: 36px;
+      padding: 0 8px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-weight: 800;
       background: var(--bg-inset);
       border: 1px solid var(--border-soft);
       color: var(--text-main);
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 4px;
+      gap: 5px;
       transition: all 0.14s;
       white-space: nowrap;
     }
+    .tm-btn.big { height: 42px; font-size: 15px; letter-spacing: 0.3px; }
     .tm-btn:hover { border-color: var(--border-strong); background: rgba(255, 255, 255, 0.06); }
     .tm-btn.start { background: var(--live-grad); border-color: transparent; color: #fff; }
     .tm-btn.stop { background: var(--danger-soft); border-color: rgba(244, 63, 94, 0.45); color: var(--danger); }
     .tm-btn.on { background: var(--accent-soft); border-color: var(--border-strong); color: var(--accent); }
     .tm-input {
-      height: 28px;
+      height: 36px;
       min-width: 0;
       flex: 1;
-      padding: 0 8px;
-      border-radius: 7px;
+      padding: 0 10px;
+      border-radius: 8px;
       background: var(--bg-inset);
       border: 1px solid var(--border-soft);
-      font-size: 11.5px;
+      font-size: 13.5px;
       outline: none;
     }
     .tm-input:focus { border-color: var(--border-strong); }
@@ -1633,8 +1682,21 @@
           <input type="text" id="inputChannelName" class="field-input" maxlength="20" data-i18n-ph="displayNamePh" placeholder="输入节目或嘉宾名称" />
         </div>
         <div id="channelTimerField" class="hidden">
-          <div class="field-label">绑定倒计时（分钟，全屏放映时自动载入待命，留空不绑定）</div>
-          <input type="number" id="inputChannelTimerMin" class="field-input mono" min="0" max="600" placeholder="例如：20" />
+          <div class="field-label">绑定倒计时（全屏放映时自动载入待命）</div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <select id="selectChannelTimerMin" class="field-input" style="flex:1;">
+              <option value="0">不绑定</option>
+              <option value="5">5 分钟</option>
+              <option value="10">10 分钟</option>
+              <option value="20">20 分钟</option>
+              <option value="30">30 分钟</option>
+              <option value="40">40 分钟</option>
+              <option value="50">50 分钟</option>
+              <option value="60">60 分钟</option>
+              <option value="custom">自定义分钟...</option>
+            </select>
+            <input type="number" id="inputChannelTimerMin" class="field-input mono hidden" style="width:110px;flex-shrink:0;" min="1" max="600" placeholder="分钟" />
+          </div>
         </div>
         <div>
           <div class="field-label" data-i18n="boundFiles">已绑定文件（从左侧文件列表拖入可继续追加）</div>
@@ -2720,11 +2782,7 @@
           bar.style.width = `${Math.round((state.timer.progress || 0) * 100)}%`;
           bar.style.background = (isOnline && state.timer.displayHex) ? state.timer.displayHex : '';
         }
-        document.querySelectorAll('[data-tm-color]').forEach(btn => {
-          btn.classList.toggle('on', (btn.getAttribute('data-tm-color') || '').toLowerCase() === (state.timer.textColor || '').toLowerCase());
-        });
-        const cp = document.getElementById('tmCustomColor');
-        if (cp && state.timer.textColor) cp.value = state.timer.textColor;
+        syncTimerPanelInPlace();
       }
 
       // ===== 播控逻辑 =====
@@ -2932,63 +2990,58 @@
         return html;
       }
 
-      function timerPanelHtml() {
+      let _mountedTimerHasHost = null;
+
+      function timerPanelInnerHtml() {
         const tm = getTimerMachine();
         if (!tm) {
           return `
-            <section class="timer-panel" style="padding:9px 12px;">
-              <div class="tm-head">
-                <span style="display:flex;align-items:center;gap:6px;color:var(--text-dim);">
-                  <svg class="ico" style="width:14px;height:14px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
-                  <span>演讲倒计时</span>
-                </span>
-                <button type="button" data-open-machines="1" class="mini-btn accent">+ 添加倒计时</button>
-              </div>
-            </section>
+            <div class="tm-head">
+              <span style="display:flex;align-items:center;gap:6px;color:var(--text-dim);">
+                <svg class="ico" style="width:15px;height:15px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+                <span>演讲倒计时</span>
+              </span>
+              <button type="button" data-open-machines="1" class="mini-btn accent">+ 添加倒计时</button>
+            </div>
           `;
         }
         const st = state.timer;
         return `
-          <section class="timer-panel">
-            <div class="tm-head">
-              <span style="display:flex;align-items:center;gap:6px;">
-                <span style="width:7px;height:7px;border-radius:50%;background:${tm.online ? 'var(--live-bright)' : '#64748b'};"></span>
-                <span>演讲倒计时</span>
-              </span>
-              <div style="display:flex;gap:4px;">
-                <button type="button" data-tm-mode="${st.overtimeMode === 'countup' ? 'blink' : 'countup'}" class="mini-btn" title="切换超时模式">${st.overtimeMode === 'countup' ? '超时续计' : '00:00微闪'}</button>
-                <button type="button" data-tm-vis="${st.visible ? '0' : '1'}" class="mini-btn ${st.visible ? 'accent' : ''}" title="切换大屏显示/黑屏">${st.visible ? '大屏:开' : '大屏:黑'}</button>
-              </div>
+          <div class="tm-head">
+            <span style="display:flex;align-items:center;gap:7px;">
+              <span id="tmOnlineDot" style="width:8px;height:8px;border-radius:50%;background:${tm.online ? 'var(--live-bright)' : '#64748b'};"></span>
+              <span>演讲倒计时</span>
+            </span>
+            <div style="display:flex;gap:5px;">
+              <button type="button" id="btnTmMode" data-tm-mode="${st.overtimeMode === 'countup' ? 'blink' : 'countup'}" class="mini-btn" style="font-size:12px;height:26px;" title="切换超时模式">${st.overtimeMode === 'countup' ? '超时续计' : '00:00微闪'}</button>
+              <button type="button" id="btnTmVis" data-tm-vis="${st.visible ? '0' : '1'}" class="mini-btn ${st.visible ? 'accent' : ''}" style="font-size:12px;height:26px;" title="切换大屏显示/黑屏">${st.visible ? '大屏:开' : '大屏:黑'}</button>
             </div>
+          </div>
 
-            <div class="tm-grid3">
-              <button type="button" data-tm-cmd="start" class="tm-btn start">▶ 开始</button>
-              <button type="button" data-tm-cmd="pause" class="tm-btn">⏸ 暂停</button>
-              <button type="button" data-tm-cmd="stop" class="tm-btn stop">⏹ 停止</button>
+          <div class="tm-grid4">
+            <button type="button" data-tm-min="5" class="tm-btn">5分</button>
+            <button type="button" data-tm-min="10" class="tm-btn">10分</button>
+            <button type="button" data-tm-min="20" class="tm-btn">20分</button>
+            <button type="button" data-tm-min="30" class="tm-btn">30分</button>
+          </div>
+
+          <div class="tm-grid4">
+            <button type="button" data-tm-min="40" class="tm-btn">40分</button>
+            <button type="button" data-tm-min="50" class="tm-btn">50分</button>
+            <button type="button" data-tm-min="60" class="tm-btn">60分</button>
+            <div class="tm-custom-cell">
+              <input type="number" id="tmCustomMin" class="tm-short-input mono" min="1" max="600" value="${esc(state.timerCustomMin)}" />
+              <button type="button" id="btnTmSetCustom" class="tm-btn on tm-set-btn">设定</button>
             </div>
+          </div>
 
-            <div class="tm-grid4">
-              <button type="button" data-tm-min="5" class="tm-btn">5分</button>
-              <button type="button" data-tm-min="10" class="tm-btn">10分</button>
-              <button type="button" data-tm-min="20" class="tm-btn">20分</button>
-              <button type="button" data-tm-min="30" class="tm-btn">30分</button>
-            </div>
-
-            <div class="tm-row">
-              <input type="number" id="tmCustomMin" class="tm-input mono" min="1" max="600" value="${esc(state.timerCustomMin)}" placeholder="分钟" />
-              <button type="button" id="btnTmSetCustom" class="tm-btn on">设定</button>
+          <div class="tm-mid-row">
+            <div class="tm-adj-group">
               <button type="button" data-tm-adj="-60" class="tm-btn">-1分</button>
               <button type="button" data-tm-adj="60" class="tm-btn">+1分</button>
             </div>
-
-            <div class="tm-row">
-              <input type="text" id="tmMsgInput" class="tm-input" value="${esc(state.timerMsgDraft)}" placeholder="大屏临时消息..." />
-              <button type="button" id="btnTmSendMsg" class="tm-btn on">发送</button>
-              <button type="button" id="btnTmClearMsg" class="tm-btn">清除</button>
-            </div>
-
             <div class="tm-colors-row">
-              <span style="font-size:11px;color:var(--text-dim);font-weight:700;">数字色:</span>
+              <span style="font-size:12px;color:var(--text-dim);font-weight:700;">数字色:</span>
               ${TIMER_COLOR_PRESETS.map(c => {
                 const on = (st.textColor || '').toLowerCase() === c.hex.toLowerCase();
                 const bg = c.hex || '#f8fafc';
@@ -2996,11 +3049,45 @@
               }).join('')}
               <input type="color" id="tmCustomColor" class="tm-color-picker" value="${esc(st.textColor || '#38bdf8')}" title="自定义倒计时颜色" />
             </div>
-          </section>
+          </div>
+
+          <div class="tm-grid3">
+            <button type="button" data-tm-cmd="start" class="tm-btn big start">▶ 开始</button>
+            <button type="button" data-tm-cmd="pause" class="tm-btn big">⏸ 暂停</button>
+            <button type="button" data-tm-cmd="stop" class="tm-btn big stop">↺ 重置</button>
+          </div>
+
+          <div class="tm-row">
+            <input type="text" id="tmMsgInput" class="tm-input" value="${esc(state.timerMsgDraft)}" />
+            <button type="button" id="btnTmSendMsg" class="tm-btn on">发送</button>
+            <button type="button" id="btnTmClearMsg" class="tm-btn">清除</button>
+          </div>
         `;
       }
 
-      function sidebarHtml() {
+      function syncTimerPanelInPlace() {
+        const tm = getTimerMachine();
+        const dot = document.getElementById('tmOnlineDot');
+        if (dot) dot.style.background = (tm && tm.online) ? 'var(--live-bright)' : '#64748b';
+        const modeBtn = document.getElementById('btnTmMode');
+        if (modeBtn) {
+          modeBtn.setAttribute('data-tm-mode', state.timer.overtimeMode === 'countup' ? 'blink' : 'countup');
+          modeBtn.textContent = state.timer.overtimeMode === 'countup' ? '超时续计' : '00:00微闪';
+        }
+        const visBtn = document.getElementById('btnTmVis');
+        if (visBtn) {
+          visBtn.setAttribute('data-tm-vis', state.timer.visible ? '0' : '1');
+          visBtn.textContent = state.timer.visible ? '大屏:开' : '大屏:黑';
+          visBtn.classList.toggle('accent', !!state.timer.visible);
+        }
+        document.querySelectorAll('[data-tm-color]').forEach(btn => {
+          btn.classList.toggle('on', (btn.getAttribute('data-tm-color') || '').toLowerCase() === (state.timer.textColor || '').toLowerCase());
+        });
+        const cp = document.getElementById('tmCustomColor');
+        if (cp && state.timer.textColor && document.activeElement !== cp) cp.value = state.timer.textColor;
+      }
+
+      function filesPanelInnerHtml() {
         const q = (state.searchQuery || '').trim().toLowerCase();
         const pptMachines = getPptMachines();
         const body = !pptMachines.length
@@ -3022,27 +3109,21 @@
             }).join('');
 
         return `
-          <div class="left-column">
-            <aside class="panel-box left-files-panel">
-              <div class="section-head">
-                <span style="display:flex;align-items:center;gap:7px;">
-                  <svg class="ico" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-                  <span>${esc(t('fileList'))}</span>
-                </span>
-                <button type="button" id="btnRefreshFiles" class="mini-btn">
-                  <svg class="ico" style="width:12px;height:12px;" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-                  <span>${esc(t('refresh'))}</span>
-                </button>
-              </div>
-              <div class="search-wrap">
-                <svg class="ico" style="width:14px;height:14px;" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                <input type="text" id="treeSearchBox" class="side-search" value="${esc(state.searchQuery)}" placeholder="${esc(t('searchPh'))}" />
-              </div>
-              <div class="panel-scroll">${body}</div>
-            </aside>
-            <div class="splitter-h" data-splitter="timer-h" title="上下拖动调整倒计时区大小"></div>
-            ${timerPanelHtml()}
+          <div class="section-head">
+            <span style="display:flex;align-items:center;gap:7px;">
+              <svg class="ico" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+              <span>${esc(t('fileList'))}</span>
+            </span>
+            <button type="button" id="btnRefreshFiles" class="mini-btn">
+              <svg class="ico" style="width:12px;height:12px;" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+              <span>${esc(t('refresh'))}</span>
+            </button>
           </div>
+          <div class="search-wrap">
+            <svg class="ico" style="width:14px;height:14px;" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="treeSearchBox" class="side-search" value="${esc(state.searchQuery)}" placeholder="${esc(t('searchPh'))}" />
+          </div>
+          <div class="panel-scroll">${body}</div>
         `;
       }
 
@@ -3288,22 +3369,70 @@
         const bindings = getCurrentBindings();
         const stage = document.getElementById('stage');
         const visibleButtons = state.buttons.map((b, idx) => ({ b, idx })).filter(({ b }) => !state.showMode || b.bindings.length > 0);
-        const rightArea = `
-          <div class="right-column">
-            ${cockpitMeterHtml(bindings)}
-            <div class="splitter-h" data-splitter="cockpit-h" title="上下拖动调整仪表盘高度"></div>
-            <div class="cue-zone-box">
-              <div class="panel-scroll">
-                <div class="grid-3">
-                  ${visibleButtons.map(({ b, idx }) => cueCardHtml(b, idx)).join('')}
-                  ${addTailCardHtml()}
-                </div>
+        const rightInner = `
+          ${cockpitMeterHtml(bindings)}
+          <div class="splitter-h" data-splitter="cockpit-h" title="上下拖动调整仪表盘高度"></div>
+          <div class="cue-zone-box">
+            <div class="panel-scroll">
+              <div class="grid-3">
+                ${visibleButtons.map(({ b, idx }) => cueCardHtml(b, idx)).join('')}
+                ${addTailCardHtml()}
               </div>
             </div>
           </div>
         `;
-        // 演出模式保留左侧栏（文件列表 + 演讲倒计时），仅锁定按钮编辑与拖拽
-        stage.innerHTML = `<div class="split-layout">${sidebarHtml()}<div class="splitter-v" data-splitter="left-w" title="左右拖动调整左侧栏宽度"></div>${rightArea}</div>`;
+
+        // 仅首次挂载骨架，之后绝不销毁重建倒计时区（彻底防止打字断焦）；文件列表和右侧区保持实时刷新
+        if (!document.getElementById('leftTimerSlot')) {
+          stage.innerHTML = `
+            <div class="split-layout">
+              <div class="left-column">
+                <aside id="leftFilesSlot" class="panel-box left-files-panel"></aside>
+                <div class="splitter-h" data-splitter="timer-h" title="上下拖动调整倒计时区大小"></div>
+                <section id="leftTimerSlot" class="timer-panel"></section>
+              </div>
+              <div class="splitter-v" data-splitter="left-w" title="左右拖动调整左侧栏宽度"></div>
+              <div id="rightColumnSlot" class="right-column"></div>
+            </div>
+          `;
+          _mountedTimerHasHost = null;
+        }
+
+        // 文件列表区保持实时刷新（若正在搜索框输入则自动保留焦点）
+        const activeId = document.activeElement?.id;
+        const filesSlot = document.getElementById('leftFilesSlot');
+        if (filesSlot) {
+          const prevScroll = filesSlot.querySelector('.panel-scroll')?.scrollTop || 0;
+          filesSlot.innerHTML = filesPanelInnerHtml();
+          const newScroll = filesSlot.querySelector('.panel-scroll');
+          if (newScroll) newScroll.scrollTop = prevScroll;
+          if (activeId === 'treeSearchBox') {
+            const sb = document.getElementById('treeSearchBox');
+            if (sb) { sb.focus(); sb.setSelectionRange(sb.value.length, sb.value.length); }
+          }
+        }
+
+        // 倒计时区仅在有无倒计时主机状态变化时挂载，平时只做局部无刷新同步
+        const hasTimerHost = !!getTimerMachine();
+        const timerSlot = document.getElementById('leftTimerSlot');
+        if (timerSlot) {
+          if (_mountedTimerHasHost !== hasTimerHost) {
+            _mountedTimerHasHost = hasTimerHost;
+            timerSlot.style.padding = hasTimerHost ? '' : '10px 12px';
+            timerSlot.innerHTML = timerPanelInnerHtml();
+          } else {
+            syncTimerPanelInPlace();
+          }
+        }
+
+        // 右侧仪表盘 + 按钮区保持实时刷新
+        const rightSlot = document.getElementById('rightColumnSlot');
+        if (rightSlot) {
+          const prevRightScroll = rightSlot.querySelector('.panel-scroll')?.scrollTop || 0;
+          rightSlot.innerHTML = rightInner;
+          const newRightScroll = rightSlot.querySelector('.panel-scroll');
+          if (newRightScroll) newRightScroll.scrollTop = prevRightScroll;
+        }
       }
 
       function renderAll() {
@@ -3411,6 +3540,7 @@
       }
 
       // ===== 卡片编辑弹窗 =====
+      const CHANNEL_TIMER_PRESETS = [0, 5, 10, 20, 30, 40, 50, 60];
       function openChannelModal(btnId) {
         if (state.showMode || state.editLocked) { showToast('当前已锁定编辑', 'warn'); return; }
         const btn = getButton(btnId);
@@ -3420,12 +3550,24 @@
         document.getElementById('channelModalTitle').textContent = `${t('edit')} #${pad2(idx + 1)}`;
         document.getElementById('inputChannelName').value = btn.name || '';
         const tmField = document.getElementById('channelTimerField');
+        const tmSel = document.getElementById('selectChannelTimerMin');
         const tmInput = document.getElementById('inputChannelTimerMin');
         if (getTimerMachine()) {
           tmField.classList.remove('hidden');
-          tmInput.value = btn.timerMinutes > 0 ? String(btn.timerMinutes) : '';
+          const mVal = Number(btn.timerMinutes || 0);
+          if (CHANNEL_TIMER_PRESETS.includes(mVal)) {
+            tmSel.value = String(mVal);
+            tmInput.classList.add('hidden');
+            tmInput.value = mVal > 0 ? String(mVal) : '';
+          } else {
+            tmSel.value = 'custom';
+            tmInput.classList.remove('hidden');
+            tmInput.value = String(mVal);
+          }
         } else {
           tmField.classList.add('hidden');
+          tmSel.value = '0';
+          tmInput.classList.add('hidden');
           tmInput.value = '';
         }
         renderChannelBindingList(btn);
@@ -3769,11 +3911,25 @@
       document.getElementById('btnConfirmAddMachine').addEventListener('click', addMachineFromModal);
       document.getElementById('inputMachineAddr').addEventListener('keydown', (e) => { if (e.key === 'Enter') addMachineFromModal(); });
 
+      document.getElementById('selectChannelTimerMin').addEventListener('change', (e) => {
+        const inp = document.getElementById('inputChannelTimerMin');
+        if (e.target.value === 'custom') {
+          inp.classList.remove('hidden');
+          inp.focus();
+        } else {
+          inp.classList.add('hidden');
+          inp.value = e.target.value === '0' ? '' : e.target.value;
+        }
+      });
+
       document.getElementById('btnSaveChannel').addEventListener('click', () => {
         const btn = getButton(state.editingChannelId);
         if (btn) {
           btn.name = (document.getElementById('inputChannelName').value || '').trim();
-          const tmVal = parseInt(document.getElementById('inputChannelTimerMin')?.value || '0', 10);
+          const selVal = document.getElementById('selectChannelTimerMin')?.value || '0';
+          const tmVal = selVal === 'custom'
+            ? parseInt(document.getElementById('inputChannelTimerMin')?.value || '0', 10)
+            : parseInt(selVal, 10);
           btn.timerMinutes = tmVal > 0 ? tmVal : 0;
           saveConfig(); renderAll();
         }
@@ -3939,6 +4095,18 @@
         }
       });
 
+      stageEl.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        if (e.target.id === 'tmMsgInput') {
+          const txt = (e.target.value || '').trim();
+          sendTimerCmd({ type: 'set_message', text: txt });
+          showToast(txt ? '已发送大屏提示' : '已清除大屏提示', 'live');
+        } else if (e.target.id === 'tmCustomMin') {
+          const mins = Number(e.target.value || 0);
+          if (mins > 0) sendTimerCmd({ type: 'set_duration', minutes: mins });
+        }
+      });
+
       stageEl.addEventListener('click', (e) => {
         // 左侧倒计时控台交互
         const tmColorEl = e.target.closest('[data-tm-color]');
@@ -3969,7 +4137,7 @@
         if (tmMode) {
           state.timer.overtimeMode = tmMode;
           sendTimerCmd({ type: 'set_overtime_mode', mode: tmMode });
-          renderStage();
+          syncTimerPanelInPlace();
           return;
         }
 
@@ -3978,7 +4146,7 @@
           const vis = tmVis === '1';
           state.timer.visible = vis;
           sendTimerCmd({ type: 'set_visible', visible: vis });
-          renderStage();
+          syncTimerPanelInPlace();
           return;
         }
 
