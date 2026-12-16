@@ -3,200 +3,265 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>多机演示播控台</title>
+  <title>星轨演示控制系统</title>
+  <link rel="icon" type="image/png" href="data:image/png;base64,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" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     html, body {
       width: 100%;
       height: 100dvh;
       overflow: hidden;
-      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Hiragino Sans", "Malgun Gothic", "Segoe UI", sans-serif;
       -webkit-font-smoothing: antialiased;
     }
     button, input, select { font-family: inherit; color: inherit; }
     button { cursor: pointer; border: none; background: transparent; }
+    svg.ico { width: 15px; height: 15px; flex-shrink: 0; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+    svg.ico-lg { width: 19px; height: 19px; }
 
-    /* ===== 四套主题色：深海蓝 / 琥珀金 / 石墨红 / 暗黑模式 ===== */
+    /* ===== 四套旗舰座舱主题：极光蓝 / 流光金 / 熔岩红 / 曜石黑 ===== */
     body.theme-blue {
-      --bg-page: #050b14;
-      --bg-glow: radial-gradient(ellipse at 50% 0%, rgba(14, 165, 233, 0.14), transparent 65%);
-      --grid-line: rgba(56, 189, 248, 0.045);
-      --bg-panel: rgba(11, 21, 36, 0.92);
-      --bg-card: rgba(13, 25, 44, 0.94);
-      --bg-card-hover: rgba(18, 35, 60, 0.98);
-      --bg-inset: rgba(6, 13, 24, 0.94);
-      --border-soft: rgba(56, 189, 248, 0.24);
-      --border-panel: rgba(56, 189, 248, 0.28);
-      --border-strong: rgba(56, 189, 248, 0.9);
+      --bg-page: #070b12;
+      --bg-ambient: radial-gradient(ellipse at 50% -10%, rgba(56, 189, 248, 0.16), transparent 58%), radial-gradient(ellipse at 85% 100%, rgba(16, 185, 129, 0.08), transparent 50%);
+      --bg-panel: linear-gradient(180deg, rgba(17, 25, 38, 0.94) 0%, rgba(11, 17, 27, 0.96) 100%);
+      --bg-card: linear-gradient(180deg, rgba(22, 32, 48, 0.92) 0%, rgba(13, 20, 32, 0.96) 100%);
+      --bg-card-hover: linear-gradient(180deg, rgba(28, 41, 61, 0.96) 0%, rgba(17, 26, 40, 0.98) 100%);
+      --bg-inset: #090f19;
+      --border-soft: rgba(148, 184, 224, 0.14);
+      --border-panel: rgba(100, 170, 230, 0.22);
+      --border-strong: rgba(56, 189, 248, 0.85);
+      --wing-left: #38bdf8;
+      --wing-right: #34d399;
       --accent: #38bdf8;
-      --accent-solid: #0284c7;
-      --accent-grad: linear-gradient(135deg, #0ea5e9 0%, #38bdf8 100%);
-      --accent-btn-text: #04131c;
-      --accent-soft: rgba(56, 189, 248, 0.16);
+      --accent-solid: #0ea5e9;
+      --accent-grad: linear-gradient(135deg, #0284c7 0%, #38bdf8 100%);
+      --accent-btn-text: #04131e;
+      --accent-soft: rgba(56, 189, 248, 0.14);
       --live: #10b981;
-      --live-grad: linear-gradient(135deg, #10b981 0%, #34d399 100%);
-      --live-text: #031910;
+      --live-bright: #34d399;
+      --live-grad: linear-gradient(180deg, #10b981 0%, #059669 100%);
+      --live-text: #ffffff;
       --live-soft: rgba(16, 185, 129, 0.16);
       --warn: #f59e0b;
       --warn-soft: rgba(245, 158, 11, 0.16);
-      --danger: #fb7185;
+      --danger: #f43f5e;
+      --danger-grad: linear-gradient(180deg, rgba(190, 24, 55, 0.42) 0%, rgba(127, 19, 39, 0.56) 100%);
       --danger-soft: rgba(244, 63, 94, 0.16);
       --text-main: #f1f5f9;
-      --text-dim: #94a3b8;
-      --glow-accent: 0 0 22px rgba(56, 189, 248, 0.28);
-      --glow-live: 0 0 24px rgba(16, 185, 129, 0.36);
+      --text-dim: #8b9bb4;
+      --glow-accent: 0 0 24px rgba(56, 189, 248, 0.28);
+      --glow-live: 0 0 26px rgba(16, 185, 129, 0.36);
     }
 
-    body.theme-amber {
-      --bg-page: #0c0906;
-      --bg-glow: radial-gradient(ellipse at 50% 0%, rgba(245, 158, 11, 0.14), transparent 65%);
-      --grid-line: rgba(245, 158, 11, 0.04);
-      --bg-panel: rgba(22, 18, 13, 0.94);
-      --bg-card: rgba(28, 22, 15, 0.95);
-      --bg-card-hover: rgba(38, 30, 20, 0.98);
-      --bg-inset: rgba(13, 10, 7, 0.95);
-      --border-soft: rgba(245, 158, 11, 0.26);
-      --border-panel: rgba(245, 158, 11, 0.28);
-      --border-strong: rgba(251, 191, 36, 0.92);
+    body.theme-gold {
+      --bg-page: #0b0907;
+      --bg-ambient: radial-gradient(ellipse at 50% -10%, rgba(245, 158, 11, 0.15), transparent 58%), radial-gradient(ellipse at 85% 100%, rgba(217, 119, 6, 0.08), transparent 50%);
+      --bg-panel: linear-gradient(180deg, rgba(28, 23, 17, 0.95) 0%, rgba(18, 14, 10, 0.97) 100%);
+      --bg-card: linear-gradient(180deg, rgba(36, 29, 20, 0.93) 0%, rgba(22, 18, 13, 0.97) 100%);
+      --bg-card-hover: linear-gradient(180deg, rgba(46, 37, 25, 0.96) 0%, rgba(28, 22, 15, 0.98) 100%);
+      --bg-inset: #100d09;
+      --border-soft: rgba(235, 194, 122, 0.15);
+      --border-panel: rgba(245, 180, 70, 0.24);
+      --border-strong: rgba(251, 191, 36, 0.88);
+      --wing-left: #f59e0b;
+      --wing-right: #fde68a;
       --accent: #fbbf24;
       --accent-solid: #d97706;
-      --accent-grad: linear-gradient(135deg, #d97706 0%, #fbbf24 100%);
-      --accent-btn-text: #1a1002;
-      --accent-soft: rgba(245, 158, 11, 0.18);
+      --accent-grad: linear-gradient(135deg, #b45309 0%, #fbbf24 100%);
+      --accent-btn-text: #1b1102;
+      --accent-soft: rgba(245, 158, 11, 0.16);
       --live: #22c55e;
-      --live-grad: linear-gradient(135deg, #16a34a 0%, #22c55e 100%);
-      --live-text: #03190b;
+      --live-bright: #4ade80;
+      --live-grad: linear-gradient(180deg, #16a34a 0%, #15803d 100%);
+      --live-text: #ffffff;
       --live-soft: rgba(34, 197, 94, 0.16);
       --warn: #fb923c;
       --warn-soft: rgba(251, 146, 60, 0.16);
       --danger: #f87171;
+      --danger-grad: linear-gradient(180deg, rgba(185, 28, 28, 0.42) 0%, rgba(127, 29, 29, 0.56) 100%);
       --danger-soft: rgba(239, 68, 68, 0.16);
-      --text-main: #faf7f2;
-      --text-dim: #a89f91;
-      --glow-accent: 0 0 22px rgba(245, 158, 11, 0.28);
-      --glow-live: 0 0 24px rgba(34, 197, 94, 0.34);
+      --text-main: #faf6ef;
+      --text-dim: #a89a84;
+      --glow-accent: 0 0 24px rgba(245, 158, 11, 0.28);
+      --glow-live: 0 0 26px rgba(34, 197, 94, 0.34);
     }
 
     body.theme-red {
-      --bg-page: #0a090b;
-      --bg-glow: radial-gradient(ellipse at 50% 0%, rgba(239, 68, 68, 0.13), transparent 65%);
-      --grid-line: rgba(239, 68, 68, 0.035);
-      --bg-panel: rgba(21, 18, 22, 0.95);
-      --bg-card: rgba(27, 23, 28, 0.96);
-      --bg-card-hover: rgba(36, 30, 38, 0.98);
-      --bg-inset: rgba(13, 11, 14, 0.95);
-      --border-soft: rgba(239, 68, 68, 0.25);
-      --border-panel: rgba(239, 68, 68, 0.28);
-      --border-strong: rgba(239, 68, 68, 0.9);
+      --bg-page: #0a080a;
+      --bg-ambient: radial-gradient(ellipse at 50% -10%, rgba(239, 68, 68, 0.15), transparent 58%), radial-gradient(ellipse at 85% 100%, rgba(220, 38, 38, 0.08), transparent 50%);
+      --bg-panel: linear-gradient(180deg, rgba(27, 21, 24, 0.95) 0%, rgba(16, 13, 15, 0.97) 100%);
+      --bg-card: linear-gradient(180deg, rgba(35, 27, 31, 0.93) 0%, rgba(21, 16, 19, 0.97) 100%);
+      --bg-card-hover: linear-gradient(180deg, rgba(46, 35, 40, 0.96) 0%, rgba(27, 20, 24, 0.98) 100%);
+      --bg-inset: #100c0e;
+      --border-soft: rgba(248, 148, 158, 0.14);
+      --border-panel: rgba(239, 68, 68, 0.24);
+      --border-strong: rgba(248, 113, 113, 0.88);
+      --wing-left: #ef4444;
+      --wing-right: #fb923c;
       --accent: #f87171;
       --accent-solid: #dc2626;
-      --accent-grad: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);
+      --accent-grad: linear-gradient(135deg, #b91c1c 0%, #ef4444 100%);
       --accent-btn-text: #ffffff;
-      --accent-soft: rgba(220, 38, 38, 0.18);
+      --accent-soft: rgba(239, 68, 68, 0.16);
       --live: #22c55e;
-      --live-grad: linear-gradient(135deg, #16a34a 0%, #22c55e 100%);
-      --live-text: #03190b;
+      --live-bright: #4ade80;
+      --live-grad: linear-gradient(180deg, #16a34a 0%, #15803d 100%);
+      --live-text: #ffffff;
       --live-soft: rgba(34, 197, 94, 0.16);
       --warn: #f59e0b;
       --warn-soft: rgba(245, 158, 11, 0.16);
       --danger: #fb7185;
+      --danger-grad: linear-gradient(180deg, rgba(190, 24, 55, 0.48) 0%, rgba(127, 19, 39, 0.62) 100%);
       --danger-soft: rgba(244, 63, 94, 0.18);
       --text-main: #f8fafc;
-      --text-dim: #9ca3af;
-      --glow-accent: 0 0 22px rgba(239, 68, 68, 0.3);
-      --glow-live: 0 0 24px rgba(34, 197, 94, 0.32);
+      --text-dim: #9e9399;
+      --glow-accent: 0 0 24px rgba(239, 68, 68, 0.3);
+      --glow-live: 0 0 26px rgba(34, 197, 94, 0.34);
     }
 
-    body.theme-dark {
-      --bg-page: #09090b;
-      --bg-glow: radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.045), transparent 65%);
-      --grid-line: rgba(255, 255, 255, 0.025);
-      --bg-panel: #121215;
-      --bg-card: #18181c;
-      --bg-card-hover: #212127;
-      --bg-inset: #0c0c0f;
-      --border-soft: rgba(255, 255, 255, 0.12);
+    body.theme-obsidian {
+      --bg-page: #08080a;
+      --bg-ambient: radial-gradient(ellipse at 50% -10%, rgba(255, 255, 255, 0.06), transparent 58%);
+      --bg-panel: linear-gradient(180deg, rgba(24, 24, 28, 0.96) 0%, rgba(15, 15, 18, 0.98) 100%);
+      --bg-card: linear-gradient(180deg, rgba(31, 31, 36, 0.94) 0%, rgba(19, 19, 23, 0.98) 100%);
+      --bg-card-hover: linear-gradient(180deg, rgba(40, 40, 47, 0.96) 0%, rgba(25, 25, 30, 0.98) 100%);
+      --bg-inset: #0d0d10;
+      --border-soft: rgba(255, 255, 255, 0.1);
       --border-panel: rgba(255, 255, 255, 0.15);
-      --border-strong: rgba(255, 255, 255, 0.55);
+      --border-strong: rgba(228, 228, 235, 0.72);
+      --wing-left: #d4d4d8;
+      --wing-right: #34d399;
       --accent: #e4e4e7;
       --accent-solid: #a1a1aa;
-      --accent-grad: linear-gradient(135deg, #d4d4d8 0%, #f4f4f5 100%);
+      --accent-grad: linear-gradient(135deg, #a1a1aa 0%, #f4f4f5 100%);
       --accent-btn-text: #09090b;
       --accent-soft: rgba(255, 255, 255, 0.1);
       --live: #10b981;
-      --live-grad: linear-gradient(135deg, #10b981 0%, #34d399 100%);
-      --live-text: #031910;
+      --live-bright: #34d399;
+      --live-grad: linear-gradient(180deg, #10b981 0%, #059669 100%);
+      --live-text: #ffffff;
       --live-soft: rgba(16, 185, 129, 0.16);
       --warn: #f59e0b;
       --warn-soft: rgba(245, 158, 11, 0.16);
       --danger: #f87171;
+      --danger-grad: linear-gradient(180deg, rgba(185, 28, 28, 0.4) 0%, rgba(127, 29, 29, 0.54) 100%);
       --danger-soft: rgba(239, 68, 68, 0.16);
       --text-main: #f4f4f5;
-      --text-dim: #a1a1aa;
-      --glow-accent: 0 0 18px rgba(255, 255, 255, 0.14);
-      --glow-live: 0 0 22px rgba(16, 185, 129, 0.34);
+      --text-dim: #9a9aa6;
+      --glow-accent: 0 0 20px rgba(255, 255, 255, 0.14);
+      --glow-live: 0 0 26px rgba(16, 185, 129, 0.34);
     }
 
     body {
       background-color: var(--bg-page);
       background-image:
-        var(--bg-glow),
-        linear-gradient(var(--grid-line) 1px, transparent 1px),
-        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
-      background-size: 100% 100%, 34px 34px, 34px 34px;
+        var(--bg-ambient),
+        repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.012) 0px, rgba(255, 255, 255, 0.012) 1px, transparent 1px, transparent 7px);
       color: var(--text-main);
       display: flex;
       flex-direction: column;
-      transition: background-color 0.2s ease;
+      transition: background-color 0.25s ease;
     }
 
     ::-webkit-scrollbar { width: 5px; height: 5px; }
     ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.26); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.24); border-radius: 99px; }
 
     .hidden { display: none !important; }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-variant-numeric: tabular-nums; }
     .truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+    /* ===== 克制、高级的座舱微动态 ===== */
+    @keyframes wingBreath {
+      0%, 100% { opacity: 0.72; filter: drop-shadow(0 0 5px var(--wing-left)); }
+      50% { opacity: 1; filter: drop-shadow(0 0 11px var(--wing-left)); }
+    }
+    @keyframes wingBreathRight {
+      0%, 100% { opacity: 0.72; filter: drop-shadow(0 0 5px var(--wing-right)); }
+      50% { opacity: 1; filter: drop-shadow(0 0 11px var(--wing-right)); }
+    }
+    @keyframes liveAura {
+      0%, 100% { box-shadow: 0 0 18px rgba(16, 185, 129, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.14); }
+      50% { box-shadow: 0 0 30px rgba(16, 185, 129, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.22); }
+    }
+    @keyframes progressSheen {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(220%); }
+    }
     @keyframes pulseDot {
       0%, 100% { opacity: 1; }
-      50% { opacity: 0.4; }
+      50% { opacity: 0.42; }
     }
-    .live-pulse { animation: pulseDot 1.8s ease-in-out infinite; }
+    .live-pulse { animation: pulseDot 2s ease-in-out infinite; }
+    .wing-glow-l { animation: wingBreath 4.8s ease-in-out infinite; }
+    .wing-glow-r { animation: wingBreathRight 4.8s ease-in-out infinite 0.8s; }
 
-    /* ===== 顶栏 ===== */
+    /* ===== 顶栏：左侧星轨 Logo + 品牌名 | 在线机器 + 添加电脑 | 右侧工具 ===== */
     .topbar {
       flex-shrink: 0;
       width: 100%;
       background: var(--bg-panel);
       border-bottom: 1px solid var(--border-panel);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.07);
       padding: 9px 16px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 14px;
       z-index: 25;
-      backdrop-filter: blur(8px);
+      backdrop-filter: blur(10px);
     }
-    .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; overflow-x: auto; }
+    .topbar-left { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1; overflow-x: auto; }
+    .brand-lockup {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      flex-shrink: 0;
+      user-select: none;
+    }
+    .brand-logo {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      object-fit: cover;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.32), 0 2px 6px rgba(0, 0, 0, 0.5);
+    }
+    .brand-name {
+      font-size: 14.5px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      background: linear-gradient(180deg, #ffffff 0%, #cbd5e1 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      white-space: nowrap;
+    }
+    .brand-divider {
+      width: 1px;
+      height: 20px;
+      background: var(--border-soft);
+      flex-shrink: 0;
+      margin: 0 2px;
+    }
+
     .online-badge {
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      padding: 5px 13px;
+      padding: 5px 12px;
       border-radius: 999px;
       font-size: 12px;
       font-weight: 800;
       flex-shrink: 0;
       background: var(--danger-soft);
-      border: 1px solid var(--danger);
+      border: 1px solid rgba(244, 63, 94, 0.5);
       color: var(--danger);
+      transition: all 0.15s;
     }
     .online-badge.ok {
       background: var(--live-soft);
-      border-color: var(--live);
-      color: var(--live);
-      box-shadow: var(--glow-live);
+      border-color: rgba(16, 185, 129, 0.6);
+      color: var(--live-bright);
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.22);
     }
     .online-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 
@@ -206,9 +271,10 @@
       align-items: center;
       gap: 6px;
       padding: 5px 11px;
-      border-radius: 7px;
+      border-radius: 8px;
       background: var(--bg-inset);
       border: 1px solid var(--border-soft);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
       font-size: 12px;
       font-weight: 600;
       color: var(--text-dim);
@@ -216,91 +282,113 @@
       transition: all 0.15s;
     }
     .machine-chip:hover { border-color: var(--border-strong); color: var(--text-main); }
-    .machine-chip.online { color: var(--text-main); }
+    .machine-chip.online { color: var(--text-main); border-color: rgba(16, 185, 129, 0.35); }
     .chip-dot { width: 6px; height: 6px; border-radius: 50%; background: #64748b; }
-    .machine-chip.online .chip-dot { background: var(--live); }
+    .machine-chip.online .chip-dot { background: var(--live-bright); box-shadow: 0 0 6px var(--live); }
 
-    .topbar-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: wrap; }
+    .add-machine-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid var(--border-panel);
+      flex-shrink: 0;
+      transition: all 0.15s;
+    }
+    .add-machine-pill:hover { border-color: var(--border-strong); box-shadow: var(--glow-accent); }
+
+    .topbar-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
     .top-btn {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 7px 13px;
+      padding: 7px 12px;
       border-radius: 8px;
       font-size: 12px;
       font-weight: 700;
       background: var(--bg-inset);
       border: 1px solid var(--border-soft);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
       color: var(--text-main);
       transition: all 0.15s;
       white-space: nowrap;
     }
     .top-btn:hover { border-color: var(--border-strong); background: var(--bg-card-hover); }
-    .top-btn.primary {
-      background: var(--accent-soft);
-      border-color: var(--border-strong);
-      color: var(--accent);
-    }
+    .top-btn.accent { background: var(--accent-soft); border-color: var(--border-panel); color: var(--accent); }
+    .top-btn.accent:hover { border-color: var(--border-strong); }
+
     .mode-switch-btn {
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      padding: 7px 14px;
+      padding: 6px 13px;
       border-radius: 999px;
       font-size: 12px;
       font-weight: 800;
       background: var(--bg-inset);
-      border: 1px solid var(--border-strong);
-      color: var(--accent);
+      border: 1px solid var(--border-panel);
+      color: var(--text-main);
       transition: all 0.18s;
       white-space: nowrap;
     }
+    .mode-switch-btn:hover { border-color: var(--border-strong); }
     .mode-switch-btn.show-on {
       background: var(--live-grad);
-      border-color: transparent;
+      border-color: rgba(52, 211, 153, 0.7);
       color: var(--live-text);
       box-shadow: var(--glow-live);
     }
-    .mode-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+    .mode-pill-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+    .mode-switch-btn.show-on .mode-pill-dot { background: #ffffff; }
 
-    /* ===== 统一设置面板（4套主题 + 3种视图 + 字号 + 同步翻页/开关） ===== */
+    /* ===== 统一设置面板（4套主题 + 5国语言 + 3种视图 + 字号 + 开关） ===== */
     .settings-pop {
       position: fixed;
       right: 16px;
-      top: 54px;
+      top: 56px;
       z-index: 60;
-      width: 316px;
+      width: 332px;
       max-width: calc(100vw - 24px);
+      max-height: calc(100dvh - 76px);
+      overflow-y: auto;
       background: var(--bg-panel);
       border: 1px solid var(--border-strong);
-      border-radius: 12px;
+      border-radius: 14px;
       padding: 16px;
-      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.8), var(--glow-accent);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.84), var(--glow-accent), inset 0 1px 0 rgba(255, 255, 255, 0.12);
       display: flex;
       flex-direction: column;
       gap: 13px;
       font-size: 12px;
-      backdrop-filter: blur(12px);
+      backdrop-filter: blur(14px);
     }
     .set-head { display: flex; align-items: center; justify-content: space-between; font-size: 14px; font-weight: 800; }
-    .set-label { color: var(--text-dim); font-weight: 700; margin-bottom: 6px; }
+    .set-label { color: var(--text-dim); font-weight: 700; margin-bottom: 6px; font-size: 11.5px; }
     .set-grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
     .set-grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .set-lang-wrap { display: flex; flex-wrap: wrap; gap: 6px; }
     .set-opt {
-      padding: 8px 0;
-      border-radius: 7px;
+      padding: 7px 9px;
+      border-radius: 8px;
       font-size: 12px;
       font-weight: 700;
       background: var(--bg-inset);
       border: 1px solid var(--border-soft);
       color: var(--text-dim);
       transition: all 0.15s;
+      text-align: center;
     }
     .set-opt:hover { color: var(--text-main); border-color: var(--border-strong); }
     .set-opt.on {
       background: var(--accent-grad);
       border-color: transparent;
       color: var(--accent-btn-text);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
     }
     .set-toggle-row {
       display: flex;
@@ -328,7 +416,7 @@
       flex: 1;
       min-height: 0;
       display: grid;
-      grid-template-columns: 276px 1fr;
+      grid-template-columns: 274px 1fr;
       gap: 16px;
       align-items: stretch;
     }
@@ -336,7 +424,7 @@
       flex: 1;
       min-height: 0;
       display: grid;
-      grid-template-columns: 276px 320px 1fr;
+      grid-template-columns: 274px 316px 1fr;
       gap: 16px;
       align-items: stretch;
     }
@@ -352,22 +440,21 @@
     .panel-box {
       background: var(--bg-panel);
       border: 1px solid var(--border-panel);
-      border-radius: 12px;
+      border-radius: 14px;
       padding: 14px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 11px;
       min-height: 0;
       overflow: hidden;
-      position: relative;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08);
     }
     .right-column {
       flex: 1;
       min-height: 0;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 13px;
       overflow: hidden;
     }
     .panel-scroll {
@@ -384,17 +471,10 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
+      gap: 8px;
       flex-shrink: 0;
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 800;
-    }
-    .add-bar {
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      flex-shrink: 0;
-      margin-top: -2px;
     }
 
     .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
@@ -409,29 +489,40 @@
       .grid-3, .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .grid-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     }
-    @media (max-width: 640px) {
+    @media (max-width: 680px) {
       .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
       .grid-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .topbar, .main-wrap, .footer-dock { padding-left: 10px; padding-right: 10px; }
     }
 
-    /* ===== 左侧：文件列表（支持拖入机器或子文件夹直接发送） ===== */
+    /* ===== 左侧：文件列表（简洁干净，支持拖入机器或文件夹即传） ===== */
+    .search-wrap {
+      position: relative;
+      flex-shrink: 0;
+    }
+    .search-wrap svg {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-dim);
+      pointer-events: none;
+    }
     .side-search {
       width: 100%;
-      padding: 8px 11px;
-      border-radius: 8px;
+      padding: 8px 11px 8px 31px;
+      border-radius: 9px;
       border: 1px solid var(--border-soft);
       background: var(--bg-inset);
       font-size: 12px;
       outline: none;
-      flex-shrink: 0;
     }
     .side-search:focus { border-color: var(--border-strong); }
     .side-machine-box {
       border-radius: 10px;
       background: var(--bg-inset);
       border: 1px solid var(--border-soft);
-      padding: 10px;
+      padding: 9px 10px;
       display: flex;
       flex-direction: column;
       gap: 4px;
@@ -449,27 +540,27 @@
       gap: 6px;
       padding-bottom: 6px;
       margin-bottom: 2px;
-      border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
       font-size: 12px;
       font-weight: 800;
     }
     .side-folder {
       padding: 5px 7px;
-      border-radius: 6px;
+      border-radius: 7px;
       font-size: 12px;
       color: var(--text-dim);
       display: flex;
       align-items: center;
-      gap: 5px;
+      gap: 6px;
       cursor: pointer;
       border: 1px solid transparent;
       transition: all 0.12s;
     }
-    .side-folder:hover { background: var(--bg-card-hover); color: var(--text-main); }
-    .side-folder.drag-over { border-color: var(--live); background: var(--live-soft); color: var(--live); }
+    .side-folder:hover { background: rgba(255, 255, 255, 0.05); color: var(--text-main); }
+    .side-folder.drag-over { border-color: var(--live); background: var(--live-soft); color: var(--live-bright); }
     .side-file {
       padding: 7px 9px;
-      border-radius: 7px;
+      border-radius: 8px;
       font-size: 12px;
       color: var(--text-dim);
       display: flex;
@@ -478,9 +569,9 @@
       gap: 6px;
       cursor: pointer;
       border: 1px solid transparent;
-      transition: all 0.12s;
+      transition: all 0.14s;
     }
-    .side-file:hover { background: var(--bg-card-hover); color: var(--text-main); }
+    .side-file:hover { background: rgba(255, 255, 255, 0.05); color: var(--text-main); }
     .side-file.selected {
       background: var(--accent-soft);
       border-color: var(--border-strong);
@@ -490,94 +581,105 @@
     .side-file.playing {
       background: var(--live-soft);
       border-color: var(--live);
-      color: var(--live);
+      color: var(--live-bright);
       font-weight: 700;
     }
     .mini-btn {
-      padding: 4px 9px;
-      border-radius: 6px;
-      background: var(--bg-card);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.04);
       border: 1px solid var(--border-soft);
       color: var(--text-dim);
       font-size: 11px;
       font-weight: 700;
-      transition: all 0.15s;
+      transition: all 0.14s;
       white-space: nowrap;
     }
-    .mini-btn:hover { color: var(--text-main); border-color: var(--border-strong); }
-    .mini-btn.accent { color: var(--accent); border-color: var(--border-soft); }
-    .mini-btn.accent:hover { border-color: var(--border-strong); background: var(--accent-soft); }
+    .mini-btn:hover { color: var(--text-main); border-color: var(--border-strong); background: rgba(255, 255, 255, 0.08); }
+    .mini-btn.accent { color: var(--accent); border-color: var(--border-panel); }
 
-    /* ===== 顶部 HUD 刻度页码仪表盘 ===== */
-    .hud-meter {
+    /* ===== 方案 E 核心：顶部对称曲面光翼数字座舱仪表盘 ===== */
+    .cockpit-meter {
       flex-shrink: 0;
+      position: relative;
+      border-radius: 16px;
       background: var(--bg-panel);
       border: 1px solid var(--border-panel);
-      border-radius: 12px;
-      padding: 14px 20px 15px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      padding: 16px 26px 14px;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 1fr minmax(240px, 1.45fr) 1fr;
+      align-items: center;
+      gap: 16px;
+      min-height: 102px;
+    }
+    .cockpit-meter.is-live {
+      border-color: rgba(16, 185, 129, 0.55);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), 0 0 28px rgba(16, 185, 129, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+    .cockpit-wings-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .cockpit-left, .cockpit-center, .cockpit-right {
       position: relative;
+      z-index: 2;
+    }
+    .cockpit-left {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 3px;
+      padding-left: 8px;
+    }
+    .cockpit-page {
+      font-size: 42px;
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: -1.5px;
+      color: var(--live-bright);
+      text-shadow: 0 0 20px rgba(52, 211, 153, 0.28);
+    }
+    .cockpit-page span {
+      font-size: 21px;
+      color: var(--text-dim);
+      font-weight: 700;
+      text-shadow: none;
+      margin-left: 2px;
+    }
+    .cockpit-kicker {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-dim);
+      letter-spacing: 0.6px;
+    }
+
+    .cockpit-center {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 8px;
-      overflow: hidden;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+      gap: 7px;
+      text-align: center;
+      min-width: 0;
     }
-    .hud-meter.is-live { border-color: var(--live); box-shadow: var(--glow-live); }
-    .hud-meter::before, .hud-meter::after {
-      content: "";
-      position: absolute;
-      width: 14px;
-      height: 14px;
-      pointer-events: none;
-    }
-    .hud-meter::before { top: 6px; left: 6px; border-top: 2px solid var(--accent); border-left: 2px solid var(--accent); opacity: 0.7; }
-    .hud-meter::after { bottom: 6px; right: 6px; border-bottom: 2px solid var(--accent); border-right: 2px solid var(--accent); opacity: 0.7; }
-
-    .meter-label { font-size: 11px; color: var(--text-dim); letter-spacing: 1px; font-weight: 700; }
-    .meter-scale-row {
-      width: 100%;
-      display: grid;
-      grid-template-columns: 1fr auto 1fr;
-      align-items: center;
-      gap: 18px;
-    }
-    .tick-bar {
-      height: 22px;
-      background-image: repeating-linear-gradient(
-        90deg,
-        var(--accent) 0px,
-        var(--accent) 1px,
-        transparent 1px,
-        transparent 9px
-      );
-      opacity: 0.35;
-      mask-image: linear-gradient(90deg, transparent 0%, #000 28%, #000 72%, transparent 100%);
-      -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 28%, #000 72%, transparent 100%);
-    }
-    .meter-page {
-      font-size: 46px;
-      font-weight: 900;
-      line-height: 1;
-      color: var(--text-main);
-      letter-spacing: -1px;
-      text-shadow: var(--glow-accent);
-    }
-    .meter-page span { font-size: 24px; color: var(--text-dim); font-weight: 700; text-shadow: none; }
-    .meter-sub {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      flex-wrap: wrap;
-      font-size: 13px;
-      font-weight: 700;
+    .cockpit-title {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      max-width: 100%;
     }
     .status-pill {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 3px 10px;
+      padding: 3px 11px;
       border-radius: 999px;
       font-size: 11px;
       font-weight: 800;
@@ -585,107 +687,173 @@
       border: 1px solid var(--border-soft);
       color: var(--text-dim);
     }
-    .status-pill.live { background: var(--live-soft); border-color: var(--live); color: var(--live); }
-    .status-pill.danger { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
+    .status-pill.live {
+      background: var(--live-soft);
+      border-color: rgba(16, 185, 129, 0.65);
+      color: var(--live-bright);
+    }
+    .status-pill.danger {
+      background: var(--danger-soft);
+      border-color: var(--danger);
+      color: var(--danger);
+    }
 
     .progress-track {
-      width: 68%;
-      max-width: 520px;
-      height: 6px;
+      position: relative;
+      width: 100%;
+      max-width: 340px;
+      height: 5px;
       border-radius: 99px;
       background: rgba(255, 255, 255, 0.08);
       overflow: hidden;
     }
     .progress-fill {
+      position: relative;
       height: 100%;
-      background: var(--accent-grad);
+      background: linear-gradient(90deg, var(--wing-left) 0%, var(--wing-right) 100%);
       border-radius: 99px;
-      transition: width 0.2s ease;
-      box-shadow: var(--glow-accent);
+      transition: width 0.25s ease;
+      overflow: hidden;
     }
-    .hud-meter.is-live .progress-fill { background: var(--live-grad); box-shadow: var(--glow-live); }
+    .progress-fill::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      width: 45%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+      animation: progressSheen 3.6s ease-in-out infinite;
+    }
 
-    /* ===== HUD 台本卡片（无 IP / 无多余标题） ===== */
-    .hud-card {
+    .cockpit-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 5px;
+      padding-right: 8px;
+      text-align: right;
+    }
+    .sync-big {
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+    .sync-big.ok { color: var(--live-bright); }
+    .sync-big.warn { color: var(--danger); }
+    .sync-mini-list {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .sync-mini-pill {
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--bg-inset);
+      border: 1px solid var(--border-soft);
+      color: var(--text-dim);
+      cursor: pointer;
+    }
+    .sync-mini-pill.focused { border-color: var(--border-strong); color: var(--accent); }
+    .sync-mini-pill.desync { border-color: var(--danger); color: var(--danger); }
+
+    @media (max-width: 820px) {
+      .cockpit-meter { grid-template-columns: 1fr; text-align: center; padding: 14px; }
+      .cockpit-left, .cockpit-right { align-items: center; padding: 0; text-align: center; }
+      .cockpit-wings-svg { opacity: 0.45; }
+    }
+
+    /* ===== 台本卡片（立体浮层 + 边缘微光 + 多文件双列缩略图 + 末尾「+」卡片） ===== */
+    .cue-card {
       background: var(--bg-card);
       border: 1.5px solid var(--border-soft);
-      border-radius: 12px;
-      padding: 10px 12px 12px;
+      border-radius: 14px;
+      padding: 12px 13px;
       cursor: pointer;
       display: flex;
       flex-direction: column;
       gap: 9px;
       position: relative;
-      transition: all 0.16s ease;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
     }
-    .hud-card:hover { background: var(--bg-card-hover); border-color: var(--border-strong); transform: translateY(-1px); }
-    .hud-card.is-selected { border-color: var(--border-strong); box-shadow: var(--glow-accent); }
-    .hud-card.is-live { border-color: var(--live); box-shadow: var(--glow-live); }
-    .hud-card.drag-over { border-color: var(--warn); box-shadow: 0 0 22px rgba(245, 158, 11, 0.42); }
-
-    .card-glow-bar {
-      height: 4px;
-      width: 58%;
-      border-radius: 99px;
-      background: var(--accent);
-      opacity: 0.72;
-      box-shadow: var(--glow-accent);
+    .cue-card:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--border-strong);
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45), var(--glow-accent), inset 0 1px 0 rgba(255, 255, 255, 0.14);
     }
-    .hud-card.is-live .card-glow-bar { width: 78%; background: var(--live); opacity: 1; box-shadow: var(--glow-live); }
+    .cue-card.is-selected {
+      border-color: var(--border-strong);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), var(--glow-accent), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    }
+    .cue-card.is-live {
+      border-color: var(--live-bright);
+      animation: liveAura 3.6s ease-in-out infinite;
+    }
+    .cue-card.drag-over {
+      border-color: var(--warn);
+      box-shadow: 0 0 24px rgba(245, 158, 11, 0.42);
+    }
 
     .card-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
+      gap: 8px;
     }
     .card-top-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
-    .card-num { font-size: 13px; font-weight: 900; color: var(--accent); flex-shrink: 0; }
-    .hud-card.is-live .card-num { color: var(--live); }
+    .card-num {
+      font-size: 12px;
+      font-weight: 900;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: var(--bg-inset);
+      border: 1px solid var(--border-soft);
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+    .cue-card.is-live .card-num { color: var(--live-bright); border-color: rgba(16, 185, 129, 0.5); }
     .card-title { font-size: 14px; font-weight: 800; }
-
     .card-top-right { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
     .live-badge {
       padding: 2px 8px;
-      border-radius: 5px;
+      border-radius: 999px;
       background: var(--live-grad);
-      color: var(--live-text);
-      font-size: 11px;
-      font-weight: 900;
+      color: #ffffff;
+      font-size: 10.5px;
+      font-weight: 800;
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.4);
     }
 
     .thumb-stage {
       position: relative;
       width: 100%;
       aspect-ratio: 16 / 9;
-      border-radius: 8px;
+      border-radius: 9px;
       overflow: hidden;
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.12);
       background-size: cover;
       background-position: center;
       display: flex;
       flex-direction: column;
       justify-content: flex-end;
-      padding: 8px 10px;
+      padding: 8px 9px;
+      box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.32);
     }
     .thumb-grid-multi {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
     }
-    .thumb-cell {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      min-width: 0;
-    }
-    .thumb-cell .thumb-stage {
-      padding: 6px 7px;
-    }
+    .thumb-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .thumb-cell .thumb-stage { padding: 5px 6px; }
     .thumb-overlay {
       position: absolute;
       inset: 0;
-      background: linear-gradient(180deg, rgba(0, 0, 0, 0.1) 0%, rgba(0, 0, 0, 0.05) 55%, rgba(0, 0, 0, 0.68) 100%);
+      background: linear-gradient(180deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.04) 55%, rgba(0, 0, 0, 0.66) 100%);
       pointer-events: none;
     }
     .thumb-placeholder-lines {
@@ -697,10 +865,10 @@
       display: flex;
       flex-direction: column;
       gap: 6px;
-      opacity: 0.75;
+      opacity: 0.72;
     }
-    .ph-l1 { height: 7px; width: 64%; border-radius: 99px; background: rgba(255, 255, 255, 0.52); }
-    .ph-l2 { height: 5px; width: 40%; border-radius: 99px; background: rgba(255, 255, 255, 0.28); }
+    .ph-l1 { height: 6px; width: 62%; border-radius: 99px; background: rgba(255, 255, 255, 0.5); }
+    .ph-l2 { height: 4px; width: 38%; border-radius: 99px; background: rgba(255, 255, 255, 0.25); }
     .thumb-meta-row {
       position: relative;
       z-index: 2;
@@ -712,99 +880,111 @@
     .thumb-pill {
       padding: 2px 7px;
       border-radius: 5px;
-      background: rgba(0, 0, 0, 0.64);
-      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(0, 0, 0, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.16);
       color: #f8fafc;
       font-size: 10.5px;
       font-weight: 700;
+      backdrop-filter: blur(4px);
     }
     .card-fname { color: var(--text-dim); }
     .fs-sm { font-size: 11.5px; font-weight: 600; }
     .fs-md { font-size: 13px; font-weight: 700; color: var(--text-main); }
     .fs-lg { font-size: 15px; font-weight: 800; color: var(--text-main); }
 
+    /* 空绑定槽位 */
     .empty-slot {
-      background: var(--bg-inset);
+      background: rgba(10, 15, 24, 0.6);
       border: 1.5px dashed var(--border-soft);
-      border-radius: 12px;
-      padding: 12px;
+      border-radius: 14px;
+      padding: 12px 13px;
       cursor: pointer;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 9px;
       transition: all 0.15s;
     }
-    .empty-slot:hover { border-color: var(--border-strong); }
+    .empty-slot:hover { border-color: var(--border-strong); background: rgba(16, 24, 38, 0.72); }
     .empty-slot.drag-over { border-color: var(--warn); background: var(--warn-soft); }
     .empty-slot-box {
       flex: 1;
-      min-height: 98px;
-      border-radius: 8px;
-      border: 1px dashed rgba(255, 255, 255, 0.1);
+      aspect-ratio: 16 / 9;
+      border-radius: 9px;
+      border: 1px dashed rgba(255, 255, 255, 0.08);
+      background: rgba(0, 0, 0, 0.22);
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
+      gap: 6px;
       color: var(--text-dim);
       font-size: 12px;
     }
 
-    /* 多机微调条（仅当某卡片绑定 2 台以上时在底部轻展示） */
-    .multi-bar {
-      flex-shrink: 0;
+    /* 末尾「+」新增卡片 */
+    .add-tail-card {
+      background: rgba(10, 15, 24, 0.42);
+      border: 1.5px dashed var(--border-panel);
+      border-radius: 14px;
+      min-height: 168px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      color: var(--text-dim);
+      transition: all 0.18s ease;
+    }
+    .add-tail-card:hover {
+      border-color: var(--border-strong);
+      background: var(--accent-soft);
+      color: var(--accent);
+      transform: translateY(-2px);
+      box-shadow: var(--glow-accent);
+    }
+    .add-plus-ring {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      border: 1.5px solid currentColor;
       display: flex;
       align-items: center;
-      gap: 8px;
-      overflow-x: auto;
-      padding: 8px 12px;
-      border-radius: 10px;
-      background: var(--bg-panel);
-      border: 1px solid var(--border-soft);
-      font-size: 12px;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.03);
     }
-    .multi-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 5px 10px;
-      border-radius: 7px;
-      background: var(--bg-inset);
-      border: 1px solid var(--border-soft);
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-    .multi-chip.focused { border-color: var(--border-strong); box-shadow: var(--glow-accent); }
-    .multi-chip.desync { border-color: var(--danger); }
 
-    /* ===== 底部双排播控区（上排纤细辅助翻页，下排 4 个超大主功能按钮） ===== */
+    /* ===== 底部座舱控制区：上排纤细辅助翻页，下排 4 个超大金属拨片键 ===== */
     .footer-dock {
       flex-shrink: 0;
       width: 100%;
       background: var(--bg-panel);
       border-top: 1px solid var(--border-panel);
-      padding: 9px 16px 12px;
+      box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      padding: 9px 16px 13px;
       display: flex;
       flex-direction: column;
       gap: 10px;
       z-index: 25;
-      backdrop-filter: blur(8px);
+      backdrop-filter: blur(10px);
     }
 
-    /* 上排：辅助翻页（更纤细、均衡） */
     .aux-row {
       display: grid;
-      grid-template-columns: minmax(90px, 0.85fr) minmax(120px, 1.15fr) minmax(220px, 1.5fr) minmax(120px, 1.15fr) minmax(90px, 0.85fr);
+      grid-template-columns: minmax(90px, 0.85fr) minmax(120px, 1.1fr) minmax(230px, 1.6fr) minmax(120px, 1.1fr) minmax(90px, 0.85fr);
       gap: 10px;
       align-items: center;
     }
     .aux-btn {
-      height: 36px;
+      height: 34px;
       padding: 0 14px;
       border-radius: 8px;
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 700;
       background: var(--bg-inset);
       border: 1px solid var(--border-soft);
-      color: var(--text-main);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      color: var(--text-dim);
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -812,12 +992,11 @@
       transition: all 0.14s;
       white-space: nowrap;
     }
-    .aux-btn:hover { border-color: var(--border-strong); background: var(--bg-card-hover); }
-    .aux-btn.step { border-color: var(--border-panel); color: var(--accent); background: var(--accent-soft); }
-    .aux-btn.step:hover { border-color: var(--border-strong); }
+    .aux-btn:hover { border-color: var(--border-strong); color: var(--text-main); background: rgba(255, 255, 255, 0.05); }
+    .aux-btn.step { color: var(--text-main); border-color: var(--border-panel); }
 
     .aux-jump {
-      height: 36px;
+      height: 34px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -827,69 +1006,98 @@
       background: var(--bg-inset);
       border: 1px solid var(--border-soft);
     }
-    .aux-page-txt { font-size: 12.5px; color: var(--text-dim); white-space: nowrap; }
+    .aux-page-txt { font-size: 12px; color: var(--text-dim); white-space: nowrap; }
     .aux-page-txt b { color: var(--text-main); font-size: 14px; }
     .jump-input {
-      width: 58px;
-      height: 26px;
+      width: 56px;
+      height: 24px;
       border-radius: 6px;
-      background: var(--bg-card);
+      background: rgba(255, 255, 255, 0.04);
       border: 1px solid var(--border-soft);
       text-align: center;
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 800;
       outline: none;
     }
     .jump-input:focus { border-color: var(--border-strong); }
     .jump-go {
-      height: 26px;
-      padding: 0 12px;
+      height: 24px;
+      padding: 0 11px;
       border-radius: 6px;
-      background: var(--bg-card);
+      background: rgba(255, 255, 255, 0.06);
       border: 1px solid var(--border-soft);
       color: var(--text-main);
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 800;
     }
     .jump-go:hover { border-color: var(--border-strong); color: var(--accent); }
 
-    /* 下排：4 个大号核心播控按钮 */
+    /* 下排：4 个超跑金属拨片核心大按钮 */
     .core-row {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 12px;
     }
     .core-btn {
+      position: relative;
+      overflow: hidden;
       height: 54px;
-      border-radius: 10px;
-      font-size: 16px;
-      font-weight: 900;
-      letter-spacing: 0.5px;
-      background: var(--bg-card);
-      border: 1.5px solid var(--border-panel);
-      color: var(--text-main);
+      border-radius: 11px;
+      font-size: 15.5px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 9px;
-      transition: all 0.14s;
+      transition: transform 0.14s ease, box-shadow 0.16s ease, border-color 0.16s ease, filter 0.16s ease;
       white-space: nowrap;
-      clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -2px 0 rgba(0, 0, 0, 0.35);
     }
-    .core-btn:hover { border-color: var(--border-strong); background: var(--bg-card-hover); transform: translateY(-1px); }
+    .core-btn::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -75%;
+      width: 50%;
+      height: 100%;
+      background: linear-gradient(110deg, transparent, rgba(255, 255, 255, 0.16), transparent);
+      transform: skewX(-20deg);
+      transition: left 0.45s ease;
+      pointer-events: none;
+    }
+    .core-btn:hover::after { left: 130%; }
+    .core-btn:hover { transform: translateY(-1px); }
     .core-btn:active { transform: translateY(1px); }
 
-    .core-btn.open { border-color: var(--border-strong); background: var(--accent-soft); color: var(--text-main); }
+    .core-btn.open {
+      background: linear-gradient(180deg, rgba(34, 46, 66, 0.94) 0%, rgba(19, 27, 40, 0.98) 100%);
+      border: 1.5px solid var(--border-panel);
+      color: var(--text-main);
+    }
+    .core-btn.open:hover { border-color: var(--border-strong); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.48), var(--glow-accent), inset 0 1px 0 rgba(255, 255, 255, 0.22); }
+
     .core-btn.play {
       background: var(--live-grad);
-      border-color: transparent;
+      border: 1.5px solid rgba(110, 231, 183, 0.72);
       color: var(--live-text);
-      box-shadow: var(--glow-live);
+      box-shadow: 0 8px 24px rgba(16, 185, 129, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -2px 0 rgba(0, 0, 0, 0.25);
     }
-    .core-btn.play:hover { filter: brightness(1.08); }
-    .core-btn.exit { border-color: rgba(148, 163, 184, 0.35); background: var(--bg-card); color: var(--text-main); }
-    .core-btn.close { border-color: rgba(248, 113, 113, 0.55); background: var(--danger-soft); color: var(--danger); }
-    .core-btn.close:hover { border-color: var(--danger); }
+    .core-btn.play:hover { filter: brightness(1.07); }
+
+    .core-btn.exit {
+      background: linear-gradient(180deg, rgba(58, 66, 78, 0.85) 0%, rgba(33, 39, 49, 0.96) 100%);
+      border: 1.5px solid rgba(148, 163, 184, 0.38);
+      color: #f1f5f9;
+    }
+    .core-btn.exit:hover { border-color: rgba(203, 213, 225, 0.7); }
+
+    .core-btn.close {
+      background: var(--danger-grad);
+      border: 1.5px solid rgba(244, 63, 94, 0.58);
+      color: #ffe4e6;
+    }
+    .core-btn.close:hover { border-color: var(--danger); box-shadow: 0 8px 22px rgba(244, 63, 94, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.2); }
 
     @media (max-width: 820px) {
       .aux-row { grid-template-columns: 1fr 1fr; }
@@ -897,23 +1105,24 @@
       .core-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
 
-    /* ===== 右下角直接拖拽传输进度浮层（无弹窗） ===== */
+    /* ===== 直接拖拽传文件浮层 ===== */
     .upload-dock {
       position: fixed;
       right: 18px;
       bottom: 126px;
       z-index: 90;
-      width: 310px;
+      width: 316px;
       max-width: calc(100vw - 24px);
       background: var(--bg-panel);
       border: 1px solid var(--border-strong);
-      border-radius: 12px;
+      border-radius: 13px;
       padding: 12px 14px;
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.78), var(--glow-accent);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.8), var(--glow-accent);
       display: flex;
       flex-direction: column;
       gap: 8px;
       font-size: 12px;
+      backdrop-filter: blur(12px);
     }
 
     /* ===== 弹窗 ===== */
@@ -922,7 +1131,7 @@
       inset: 0;
       z-index: 80;
       background: rgba(0, 0, 0, 0.74);
-      backdrop-filter: blur(3px);
+      backdrop-filter: blur(4px);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -934,11 +1143,11 @@
       max-height: 90dvh;
       background: var(--bg-panel);
       border: 1px solid var(--border-strong);
-      border-radius: 14px;
+      border-radius: 16px;
       overflow: hidden;
       display: flex;
       flex-direction: column;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.82), var(--glow-accent);
+      box-shadow: 0 26px 64px rgba(0, 0, 0, 0.85), var(--glow-accent), inset 0 1px 0 rgba(255, 255, 255, 0.12);
       font-size: 13px;
     }
     .modal-head { padding: 14px 18px; border-bottom: 1px solid var(--border-soft); display: flex; align-items: center; justify-content: space-between; font-weight: 800; font-size: 15px; }
@@ -966,7 +1175,7 @@
     }
     .drop-zone:hover, .drop-zone.over { border-color: var(--accent); background: var(--accent-soft); }
 
-    /* Toast 提示 */
+    /* Toast */
     .toast {
       position: fixed;
       top: 58px;
@@ -977,19 +1186,20 @@
       border-radius: 999px;
       background: var(--bg-panel);
       border: 1px solid var(--border-strong);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72), var(--glow-accent);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75), var(--glow-accent);
       font-size: 12px;
       font-weight: 700;
       display: flex;
       align-items: center;
       gap: 8px;
       pointer-events: none;
+      backdrop-filter: blur(10px);
     }
   </style>
 </head>
 <body class="theme-blue">
 
-  <!-- Toast 提醒 -->
+  <!-- Toast -->
   <div id="toastBanner" class="toast hidden">
     <span id="toastDot" style="width:8px;height:8px;border-radius:50%;background:var(--accent);"></span>
     <span id="toastText"></span>
@@ -998,7 +1208,7 @@
   <!-- 直接拖拽传文件进度浮层 -->
   <div id="quickUploadDock" class="upload-dock hidden">
     <div style="display:flex;align-items:center;justify-content:space-between;font-weight:800;">
-      <span id="quickUploadTitle">正在发送文件...</span>
+      <span id="quickUploadTitle"></span>
       <button type="button" id="btnCloseQuickUpload" style="color:var(--text-dim);">✕</button>
     </div>
     <div id="quickUploadList" style="display:flex;flex-direction:column;gap:7px;"></div>
@@ -1007,71 +1217,101 @@
   <!-- 顶栏 -->
   <header class="topbar">
     <div class="topbar-left">
-      <button type="button" id="onlineBadgeBtn" class="online-badge" title="点击管理舞台电脑">
+      <div class="brand-lockup">
+        <img src="data:image/png;base64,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" alt="Logo" class="brand-logo" />
+        <span id="brandTitle" class="brand-name">星轨演示控制系统</span>
+      </div>
+      <div class="brand-divider"></div>
+
+      <button type="button" id="onlineBadgeBtn" class="online-badge">
         <span class="online-dot live-pulse"></span>
         <span id="onlineBadgeText">暂无电脑在线</span>
       </button>
       <div id="machineStrip" class="machine-strip"></div>
+      <button type="button" id="btnAddMachineTop" class="add-machine-pill">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+        <span data-i18n="addComputer">添加电脑</span>
+      </button>
     </div>
 
     <div class="topbar-right">
-      <button type="button" id="btnOpenTransfer" class="top-btn primary">📤 发文件到电脑</button>
-      <button type="button" id="btnBackupTop" class="top-btn">备份 / 恢复</button>
+      <button type="button" id="btnOpenTransfer" class="top-btn accent">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span data-i18n="distribute">文件分发</span>
+      </button>
+      <button type="button" id="btnBackupTop" class="top-btn">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+        <span data-i18n="backupRestore">备份 / 恢复</span>
+      </button>
       <button type="button" id="btnShowMode" class="mode-switch-btn">
-        <span class="mode-dot"></span>
+        <span class="mode-pill-dot"></span>
         <span id="btnShowModeText">编辑模式</span>
       </button>
-      <button type="button" id="btnOpenSettings" class="top-btn">⚙ 设置</button>
+      <button type="button" id="btnOpenSettings" class="top-btn">
+        <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span data-i18n="settings">设置</span>
+      </button>
     </div>
   </header>
 
-  <!-- 统一设置面板（4套主题 + 3种视图 + 字号 + 同步翻页 + 开关） -->
+  <!-- 统一设置面板（4套主题 + 5国语言 + 3种视图 + 字号 + 同步翻页 + 开关） -->
   <div id="settingsPop" class="settings-pop hidden">
     <div class="set-head">
-      <span>设置</span>
+      <span data-i18n="settings">设置</span>
       <button type="button" id="btnCloseSettings" style="color:var(--text-dim);font-size:15px;">✕</button>
     </div>
 
     <div>
-      <div class="set-label">主题模式</div>
+      <div class="set-label" data-i18n="themeMode">主题模式</div>
       <div class="set-grid2">
-        <button type="button" data-theme="blue" class="set-opt">深海蓝</button>
-        <button type="button" data-theme="amber" class="set-opt">琥珀金</button>
-        <button type="button" data-theme="red" class="set-opt">石墨红</button>
-        <button type="button" data-theme="dark" class="set-opt">暗黑模式</button>
+        <button type="button" data-theme="blue" class="set-opt" data-i18n="themeBlue">极光蓝</button>
+        <button type="button" data-theme="gold" class="set-opt" data-i18n="themeGold">流光金</button>
+        <button type="button" data-theme="red" class="set-opt" data-i18n="themeRed">熔岩红</button>
+        <button type="button" data-theme="obsidian" class="set-opt" data-i18n="themeObsidian">曜石黑</button>
       </div>
     </div>
 
     <div>
-      <div class="set-label">布局视图</div>
-      <div class="set-grid3">
-        <button type="button" data-view="grid" class="set-opt">网格视图</button>
-        <button type="button" data-view="monitor" class="set-opt">监看视图</button>
-        <button type="button" data-view="standard" class="set-opt">标准视图</button>
+      <div class="set-label" data-i18n="language">界面语言</div>
+      <div class="set-lang-wrap">
+        <button type="button" data-lang="zh-CN" class="set-opt">简体中文</button>
+        <button type="button" data-lang="zh-TW" class="set-opt">繁體中文</button>
+        <button type="button" data-lang="en" class="set-opt">English</button>
+        <button type="button" data-lang="ja" class="set-opt">日本語</button>
+        <button type="button" data-lang="ko" class="set-opt">한국어</button>
       </div>
     </div>
 
     <div>
-      <div class="set-label">文件名字号</div>
+      <div class="set-label" data-i18n="layoutView">布局视图</div>
       <div class="set-grid3">
-        <button type="button" data-font="sm" class="set-opt">标准</button>
-        <button type="button" data-font="md" class="set-opt">大字</button>
-        <button type="button" data-font="lg" class="set-opt">特大</button>
+        <button type="button" data-view="grid" class="set-opt" data-i18n="viewGrid">网格视图</button>
+        <button type="button" data-view="monitor" class="set-opt" data-i18n="viewMonitor">监看视图</button>
+        <button type="button" data-view="standard" class="set-opt" data-i18n="viewStandard">标准视图</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="set-label" data-i18n="fontSize">文件名字号</div>
+      <div class="set-grid3">
+        <button type="button" data-font="sm" class="set-opt" data-i18n="fontSm">标准</button>
+        <button type="button" data-font="md" class="set-opt" data-i18n="fontMd">大字</button>
+        <button type="button" data-font="lg" class="set-opt" data-i18n="fontLg">特大</button>
       </div>
     </div>
 
     <div class="set-toggle-row">
-      <span style="font-weight:700;">多机同步翻页</span>
+      <span style="font-weight:700;" data-i18n="syncFlip">多机同步翻页</span>
       <input type="checkbox" id="chkSyncFlip" checked style="width:16px;height:16px;accent-color:var(--accent-solid);" />
     </div>
 
     <div class="set-toggle-row">
-      <span style="font-weight:700;">键盘方向键 / 空格翻页</span>
+      <span style="font-weight:700;" data-i18n="kbNav">键盘方向键 / 空格翻页</span>
       <input type="checkbox" id="chkKbNav" checked style="width:16px;height:16px;accent-color:var(--accent-solid);" />
     </div>
 
     <div class="set-toggle-row">
-      <span style="font-weight:700;">锁定排版（防误拖）</span>
+      <span style="font-weight:700;" data-i18n="lockLayout">锁定排版（防误拖）</span>
       <input type="checkbox" id="chkEditLock" style="width:16px;height:16px;accent-color:var(--warn);" />
     </div>
   </div>
@@ -1079,59 +1319,83 @@
   <!-- 主工作区 -->
   <main id="stage" class="main-wrap"></main>
 
-  <!-- 底部双排播控区：上排辅助翻页，下排 4 个超大核心操作 -->
+  <!-- 底部座舱控台：上排纤细辅助翻页，下排 4 个超大金属拨片键 -->
   <footer class="footer-dock">
     <div class="aux-row">
-      <button type="button" id="btnFirst" class="aux-btn">⏮ 首页</button>
-      <button type="button" id="btnPrev" class="aux-btn step">◀ 上一页</button>
+      <button type="button" id="btnFirst" class="aux-btn">
+        <svg class="ico" viewBox="0 0 24 24"><polyline points="11 17 6 12 11 7"/><line x1="18" y1="7" x2="18" y2="17"/></svg>
+        <span data-i18n="firstPage">首页</span>
+      </button>
+      <button type="button" id="btnPrev" class="aux-btn step">
+        <svg class="ico" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+        <span data-i18n="prevPage">上一页</span>
+      </button>
 
       <div class="aux-jump">
-        <button type="button" id="btnTargetSwitch" class="mini-btn accent hidden">全部同步</button>
-        <span class="aux-page-txt mono">当前页 <b id="dockCurPage">--</b> / <span id="dockTotPage">--</span></span>
-        <input type="number" id="jumpPageInput" min="1" class="jump-input mono" placeholder="页码" />
-        <button type="button" id="btnJumpGo" class="jump-go">跳转</button>
+        <button type="button" id="btnTargetSwitch" class="mini-btn accent hidden"></button>
+        <span class="aux-page-txt mono"><span data-i18n="curPage">当前页</span> <b id="dockCurPage">--</b> / <span id="dockTotPage">--</span></span>
+        <input type="number" id="jumpPageInput" min="1" class="jump-input mono" data-i18n-ph="pageNumPh" placeholder="页码" />
+        <button type="button" id="btnJumpGo" class="jump-go" data-i18n="jumpGo">跳转</button>
       </div>
 
-      <button type="button" id="btnNext" class="aux-btn step">下一页 ▶</button>
-      <button type="button" id="btnLast" class="aux-btn">末页 ⏭</button>
+      <button type="button" id="btnNext" class="aux-btn step">
+        <span data-i18n="nextPage">下一页</span>
+        <svg class="ico" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
+      <button type="button" id="btnLast" class="aux-btn">
+        <span data-i18n="lastPage">末页</span>
+        <svg class="ico" viewBox="0 0 24 24"><polyline points="13 17 18 12 13 7"/><line x1="6" y1="7" x2="6" y2="17"/></svg>
+      </button>
     </div>
 
     <div class="core-row">
-      <button type="button" id="btnCmdOpen" class="core-btn open">📂 打开文件</button>
-      <button type="button" id="btnCmdPlay" class="core-btn play">▶ 全屏放映</button>
-      <button type="button" id="btnCmdExit" class="core-btn exit">■ 退出放映</button>
-      <button type="button" id="btnCmdClose" class="core-btn close">✕ 关闭文件</button>
+      <button type="button" id="btnCmdOpen" class="core-btn open">
+        <svg class="ico ico-lg" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        <span data-i18n="openFile">打开文件</span>
+      </button>
+      <button type="button" id="btnCmdPlay" class="core-btn play">
+        <svg class="ico ico-lg" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3" fill="currentColor"/></svg>
+        <span data-i18n="fullscreenPlay">全屏放映</span>
+      </button>
+      <button type="button" id="btnCmdExit" class="core-btn exit">
+        <svg class="ico ico-lg" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor"/></svg>
+        <span data-i18n="exitPlay">退出放映</span>
+      </button>
+      <button type="button" id="btnCmdClose" class="core-btn close">
+        <svg class="ico ico-lg" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        <span data-i18n="closeFile">关闭文件</span>
+      </button>
     </div>
   </footer>
 
-  <!-- 添加 / 管理舞台电脑弹窗（支持二次编辑改名/改IP） -->
+  <!-- 添加 / 管理电脑弹窗 -->
   <div id="machineModal" class="modal-mask hidden">
     <div class="modal-box">
       <div class="modal-head">
-        <span>添加 / 管理舞台电脑</span>
+        <span data-i18n="manageComputers">添加 / 管理电脑</span>
         <button type="button" data-close-modal="machineModal" style="color:var(--text-dim);">✕</button>
       </div>
       <div class="modal-body">
         <div>
-          <div class="field-label">新增电脑（输入电脑端显示的 IP，如 192.168.1.50）</div>
+          <div class="field-label" data-i18n="addComputerTip">输入电脑显示的 IP 地址（如 192.168.1.50）</div>
           <div style="display:flex;gap:8px;">
-            <input type="text" id="inputMachineAddr" class="field-input mono" placeholder="192.168.1.50 或 192.168.1.50:8765" />
-            <input type="text" id="inputMachineName" class="field-input" style="max-width:150px;" placeholder="名称（如 主屏PC）" />
+            <input type="text" id="inputMachineAddr" class="field-input mono" placeholder="192.168.1.50" />
+            <input type="text" id="inputMachineName" class="field-input" style="max-width:155px;" data-i18n-ph="computerNamePh" placeholder="名称（如 主屏PC）" />
           </div>
         </div>
-        <button type="button" id="btnConfirmAddMachine" class="top-btn primary" style="padding:10px;justify-content:center;">确认添加并连接</button>
+        <button type="button" id="btnConfirmAddMachine" class="top-btn accent" style="padding:10px;justify-content:center;" data-i18n="confirmAdd">确认添加并连接</button>
         <div>
-          <div class="field-label">已添加的电脑（可随时点击「编辑」修改名称或 IP）</div>
+          <div class="field-label" data-i18n="addedComputers">已添加的电脑（可随时点击「编辑」改名或改 IP）</div>
           <div id="machineManageList" style="display:flex;flex-direction:column;gap:8px;"></div>
         </div>
       </div>
       <div class="modal-foot">
-        <button type="button" data-close-modal="machineModal" class="top-btn">完成</button>
+        <button type="button" data-close-modal="machineModal" class="top-btn" data-i18n="done">完成</button>
       </div>
     </div>
   </div>
 
-  <!-- 卡片编辑弹窗 -->
+  <!-- 按钮编辑弹窗 -->
   <div id="channelModal" class="modal-mask hidden">
     <div class="modal-box">
       <div class="modal-head">
@@ -1140,65 +1404,65 @@
       </div>
       <div class="modal-body">
         <div>
-          <div class="field-label">显示名称（例如：开场领导致辞）</div>
-          <input type="text" id="inputChannelName" class="field-input" maxlength="18" placeholder="输入节目或嘉宾名称" />
+          <div class="field-label" data-i18n="displayName">显示名称</div>
+          <input type="text" id="inputChannelName" class="field-input" maxlength="20" data-i18n-ph="displayNamePh" placeholder="输入节目或嘉宾名称" />
         </div>
         <div>
-          <div class="field-label">已绑定文件（从左侧文件列表拖入可快速绑定或替换）</div>
+          <div class="field-label" data-i18n="boundFiles">已绑定文件（从左侧文件列表拖入可继续追加）</div>
           <div id="channelBindingList" style="display:flex;flex-direction:column;gap:8px;"></div>
         </div>
       </div>
       <div class="modal-foot" style="justify-content:space-between;">
-        <button type="button" id="btnDeleteChannel" class="top-btn" style="color:var(--danger);border-color:var(--danger);">删除</button>
+        <button type="button" id="btnDeleteChannel" class="top-btn" style="color:var(--danger);border-color:var(--danger);" data-i18n="delete">删除</button>
         <div style="display:flex;gap:8px;">
-          <button type="button" data-close-modal="channelModal" class="top-btn">取消</button>
-          <button type="button" id="btnSaveChannel" class="top-btn primary">保存</button>
+          <button type="button" data-close-modal="channelModal" class="top-btn" data-i18n="cancel">取消</button>
+          <button type="button" id="btnSaveChannel" class="top-btn accent" data-i18n="save">保存</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- 群发文件弹窗（顶部「发文件到电脑」保留用于多机同时发/覆盖） -->
+  <!-- 文件分发弹窗（多机群发 / 覆盖） -->
   <div id="transferModal" class="modal-mask hidden">
     <div class="modal-box">
       <div class="modal-head">
-        <span>发送文件到舞台电脑</span>
+        <span data-i18n="distribute">文件分发</span>
         <button type="button" data-close-modal="transferModal" style="color:var(--text-dim);">✕</button>
       </div>
       <div class="modal-body">
-        <div style="font-size:12px;color:var(--text-dim);">提示：单台电脑传文件也可直接从桌面拖入左侧「文件列表」对应电脑或文件夹，松手即传。</div>
+        <div style="font-size:12px;color:var(--text-dim);" data-i18n="dropHintTip">提示：单台电脑传文件可直接拖到左侧「文件列表」对应电脑或文件夹，松手即传。</div>
         <div>
-          <div class="field-label">1. 选择接收电脑（可多选，同时分发）</div>
+          <div class="field-label" data-i18n="pickReceivers">1. 选择接收电脑（可多选，同时分发）</div>
           <div id="transferTargets" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"></div>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
           <div>
-            <div class="field-label">目标子文件夹（可选）</div>
-            <input type="text" id="transferSubfolder" class="field-input" placeholder="留空放根目录" />
+            <div class="field-label" data-i18n="subfolder">目标子文件夹（可选）</div>
+            <input type="text" id="transferSubfolder" class="field-input" data-i18n-ph="subfolderPh" placeholder="留空放根目录" />
           </div>
           <div>
-            <div class="field-label">遇到同名文件</div>
+            <div class="field-label" data-i18n="conflictPolicy">遇到同名文件</div>
             <select id="transferConflict" class="field-select">
-              <option value="rename">自动重命名保留原文件</option>
-              <option value="overwrite">直接覆盖原文件</option>
+              <option value="rename" data-i18n="conflictRename">自动重命名保留原文件</option>
+              <option value="overwrite" data-i18n="conflictOverwrite">直接覆盖原文件</option>
             </select>
           </div>
         </div>
         <div>
-          <div class="field-label">2. 选择或拖入 PPT / Keynote 文件</div>
+          <div class="field-label" data-i18n="pickFiles">2. 选择或拖入演示文件</div>
           <div id="transferDropZone" class="drop-zone">
             <input type="file" id="transferFileInput" multiple class="hidden" />
-            <div style="font-weight:700;color:var(--accent);">点击选择文件，或直接拖到这里</div>
-            <div id="transferPickedTip" style="font-size:12px;color:var(--text-dim);margin-top:6px;">尚未选择文件</div>
+            <div style="font-weight:700;color:var(--accent);" data-i18n="clickOrDrop">点击选择文件，或直接拖到这里</div>
+            <div id="transferPickedTip" style="font-size:12px;color:var(--text-dim);margin-top:6px;"></div>
           </div>
         </div>
         <div id="transferProgressBox" style="display:flex;flex-direction:column;gap:8px;"></div>
       </div>
       <div class="modal-foot" style="justify-content:space-between;">
-        <span id="transferStatusTip" style="font-size:12px;color:var(--text-dim);">就绪</span>
+        <span id="transferStatusTip" style="font-size:12px;color:var(--text-dim);"></span>
         <div style="display:flex;gap:8px;">
-          <button type="button" data-close-modal="transferModal" class="top-btn">关闭</button>
-          <button type="button" id="btnStartTransfer" class="top-btn primary">开始发送</button>
+          <button type="button" data-close-modal="transferModal" class="top-btn" data-i18n="close">关闭</button>
+          <button type="button" id="btnStartTransfer" class="top-btn accent" data-i18n="startSend">开始发送</button>
         </div>
       </div>
     </div>
@@ -1208,21 +1472,21 @@
   <div id="backupModal" class="modal-mask hidden">
     <div class="modal-box">
       <div class="modal-head">
-        <span>配置备份与恢复</span>
+        <span data-i18n="backupTitle">配置备份与恢复</span>
         <button type="button" data-close-modal="backupModal" style="color:var(--text-dim);">✕</button>
       </div>
       <div class="modal-body">
-        <p style="font-size:12px;color:var(--text-dim);line-height:1.6;">
+        <p style="font-size:12px;color:var(--text-dim);line-height:1.6;" data-i18n="backupDesc">
           把当前所有电脑地址、绑定编排和界面偏好导出成一个备份文件；换台电脑或换场馆时，导入备份文件即可一键恢复。
         </p>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-          <button type="button" id="btnExportBackup" class="top-btn primary" style="padding:12px;justify-content:center;">导出备份文件</button>
-          <button type="button" id="btnImportBackup" class="top-btn" style="padding:12px;justify-content:center;">导入备份文件</button>
+          <button type="button" id="btnExportBackup" class="top-btn accent" style="padding:12px;justify-content:center;" data-i18n="exportBackup">导出备份文件</button>
+          <button type="button" id="btnImportBackup" class="top-btn" style="padding:12px;justify-content:center;" data-i18n="importBackup">导入备份文件</button>
           <input type="file" id="importBackupInput" accept=".json" class="hidden" />
         </div>
       </div>
       <div class="modal-foot">
-        <button type="button" data-close-modal="backupModal" class="top-btn">关闭</button>
+        <button type="button" data-close-modal="backupModal" class="top-btn" data-i18n="close">关闭</button>
       </div>
     </div>
   </div>
@@ -1241,10 +1505,505 @@
         'linear-gradient(135deg, #047857 0%, #053e2e 100%)',
       ];
 
+      // ===== 5 国语言包（离线内置） =====
+      const I18N = {
+        'zh-CN': {
+          brand: '星轨演示控制系统',
+          noOnline: '暂无电脑在线',
+          nOnline: '{n} 台电脑在线',
+          addComputer: '添加电脑',
+          distribute: '文件分发',
+          backupRestore: '备份 / 恢复',
+          editMode: '编辑模式',
+          showMode: '演出模式',
+          settings: '设置',
+          themeMode: '主题模式',
+          themeBlue: '极光蓝',
+          themeGold: '流光金',
+          themeRed: '熔岩红',
+          themeObsidian: '曜石黑',
+          language: '界面语言',
+          layoutView: '布局视图',
+          viewGrid: '网格视图',
+          viewMonitor: '监看视图',
+          viewStandard: '标准视图',
+          fontSize: '文件名字号',
+          fontSm: '标准',
+          fontMd: '大字',
+          fontLg: '特大',
+          syncFlip: '多机同步翻页',
+          kbNav: '键盘方向键 / 空格翻页',
+          lockLayout: '锁定排版（防误拖）',
+          fileList: '文件列表',
+          refresh: '刷新',
+          searchPh: '搜索文件名...',
+          noComputersSide: '暂无舞台电脑，点顶栏「+ 添加电脑」连接',
+          dropToSend: '拖入即传',
+          offline: '离线',
+          online: '在线',
+          dropLocalTip: '拖入本地文件直接发送',
+          waitOnline: '等待电脑上线',
+          curPage: '当前页',
+          noFileSelected: '未选择文件',
+          playing: '正在放映',
+          standby: '待命',
+          onAir: '放映中',
+          syncedCount: '{n} 台同步',
+          desyncWarn: '页码不一致',
+          progressInfo: '进度 {pct}% · 剩 {rem} 页',
+          readySync: '就绪',
+          unbound: '待绑定',
+          dropLeftFile: '拖入左侧文件',
+          addNewCard: '新增',
+          edit: '编辑',
+          remove: '移除',
+          filesCount: '{n}个文件',
+          pagesUnit: '页',
+          firstPage: '首页',
+          prevPage: '上一页',
+          nextPage: '下一页',
+          lastPage: '末页',
+          pageNumPh: '页码',
+          jumpGo: '跳转',
+          openFile: '打开文件',
+          fullscreenPlay: '全屏放映',
+          exitPlay: '退出放映',
+          closeFile: '关闭文件',
+          allSync: '全部同步({n}台)',
+          onlyOne: '仅控 {name}',
+          manageComputers: '添加 / 管理电脑',
+          addComputerTip: '输入电脑显示的 IP 地址（如 192.168.1.50）',
+          computerNamePh: '名称（如 主屏PC）',
+          confirmAdd: '确认添加并连接',
+          addedComputers: '已添加的电脑（可随时点击「编辑」改名或改 IP）',
+          noAddedYet: '还没有添加电脑',
+          saveEdit: '保存修改',
+          done: '完成',
+          displayName: '显示名称',
+          displayNamePh: '输入节目或嘉宾名称',
+          boundFiles: '已绑定文件（从左侧文件列表拖入可继续追加）',
+          noBoundYet: '暂无绑定文件（可直接从左侧文件列表拖入）',
+          delete: '删除',
+          cancel: '取消',
+          save: '保存',
+          dropHintTip: '提示：单台电脑传文件可直接拖到左侧「文件列表」对应电脑或文件夹，松手即传。',
+          pickReceivers: '1. 选择接收电脑（可多选，同时分发）',
+          subfolder: '目标子文件夹（可选）',
+          subfolderPh: '留空放根目录',
+          conflictPolicy: '遇到同名文件',
+          conflictRename: '自动重命名保留原文件',
+          conflictOverwrite: '直接覆盖原文件',
+          pickFiles: '2. 选择或拖入演示文件',
+          clickOrDrop: '点击选择文件，或直接拖到这里',
+          noPickedFiles: '尚未选择文件',
+          close: '关闭',
+          startSend: '开始发送',
+          backupTitle: '配置备份与恢复',
+          backupDesc: '把当前所有电脑地址、绑定编排和界面偏好导出成一个备份文件；换台电脑或换场馆时，导入备份文件即可一键恢复。',
+          exportBackup: '导出备份文件',
+          importBackup: '导入备份文件',
+          confirmClose: '确认关闭当前演示文稿？若正在放映将会退出。',
+          monitorEmpty: '选择下方条目或左侧文件，即可并排监看各台电脑画面',
+        },
+        'zh-TW': {
+          brand: '星軌演示控制系統',
+          noOnline: '暫無電腦在線',
+          nOnline: '{n} 台電腦在線',
+          addComputer: '新增電腦',
+          distribute: '檔案分發',
+          backupRestore: '備份 / 還原',
+          editMode: '編輯模式',
+          showMode: '演出模式',
+          settings: '設定',
+          themeMode: '主題模式',
+          themeBlue: '極光藍',
+          themeGold: '流光金',
+          themeRed: '熔岩紅',
+          themeObsidian: '曜石黑',
+          language: '介面語言',
+          layoutView: '版面檢視',
+          viewGrid: '網格檢視',
+          viewMonitor: '監看檢視',
+          viewStandard: '標準檢視',
+          fontSize: '檔名字號',
+          fontSm: '標準',
+          fontMd: '大字',
+          fontLg: '特大',
+          syncFlip: '多機同步翻頁',
+          kbNav: '鍵盤方向鍵 / 空白鍵翻頁',
+          lockLayout: '鎖定排版（防誤拖）',
+          fileList: '檔案列表',
+          refresh: '重新整理',
+          searchPh: '搜尋檔名...',
+          noComputersSide: '暫無舞台電腦，請點頂欄「+ 新增電腦」連線',
+          dropToSend: '拖入即傳',
+          offline: '離線',
+          online: '在線',
+          dropLocalTip: '拖入本機檔案直接傳送',
+          waitOnline: '等待電腦上線',
+          curPage: '目前頁',
+          noFileSelected: '未選擇檔案',
+          playing: '正在放映',
+          standby: '待命',
+          onAir: '放映中',
+          syncedCount: '{n} 台同步',
+          desyncWarn: '頁碼不一致',
+          progressInfo: '進度 {pct}% · 餘 {rem} 頁',
+          readySync: '就緒',
+          unbound: '待綁定',
+          dropLeftFile: '拖入左側檔案',
+          addNewCard: '新增',
+          edit: '編輯',
+          remove: '移除',
+          filesCount: '{n}個檔案',
+          pagesUnit: '頁',
+          firstPage: '首頁',
+          prevPage: '上一頁',
+          nextPage: '下一頁',
+          lastPage: '末頁',
+          pageNumPh: '頁碼',
+          jumpGo: '跳轉',
+          openFile: '開啟檔案',
+          fullscreenPlay: '全螢幕放映',
+          exitPlay: '退出放映',
+          closeFile: '關閉檔案',
+          allSync: '全部同步({n}台)',
+          onlyOne: '僅控 {name}',
+          manageComputers: '新增 / 管理電腦',
+          addComputerTip: '輸入電腦顯示的 IP 位址（如 192.168.1.50）',
+          computerNamePh: '名稱（如 主屏PC）',
+          confirmAdd: '確認新增並連線',
+          addedComputers: '已新增的電腦（可隨時點「編輯」改名或改 IP）',
+          noAddedYet: '尚未新增電腦',
+          saveEdit: '儲存修改',
+          done: '完成',
+          displayName: '顯示名稱',
+          displayNamePh: '輸入節目或嘉賓名稱',
+          boundFiles: '已綁定檔案（從左側檔案列表拖入可繼續追加）',
+          noBoundYet: '暫無綁定檔案（可直接從左側檔案列表拖入）',
+          delete: '刪除',
+          cancel: '取消',
+          save: '儲存',
+          dropHintTip: '提示：單台電腦傳檔可直接拖至左側「檔案列表」對應電腦或資料夾，放手即傳。',
+          pickReceivers: '1. 選擇接收電腦（可多選，同時分發）',
+          subfolder: '目標子資料夾（選填）',
+          subfolderPh: '留空放根目錄',
+          conflictPolicy: '遇到同名檔案',
+          conflictRename: '自動重新命名保留原檔',
+          conflictOverwrite: '直接覆蓋原檔',
+          pickFiles: '2. 選擇或拖入簡報檔案',
+          clickOrDrop: '點擊選擇檔案，或直接拖到這裡',
+          noPickedFiles: '尚未選擇檔案',
+          close: '關閉',
+          startSend: '開始傳送',
+          backupTitle: '設定備份與還原',
+          backupDesc: '將目前所有電腦位址、綁定編排與介面偏好匯出成備份檔；更換電腦或場館時，匯入即可一鍵還原。',
+          exportBackup: '匯出備份檔',
+          importBackup: '匯入備份檔',
+          confirmClose: '確認關閉目前簡報？若正在放映將會退出。',
+          monitorEmpty: '選擇下方項目或左側檔案，即可並排監看各台電腦畫面',
+        },
+        'en': {
+          brand: 'StarOrbit Slide Control',
+          noOnline: 'No Online Host',
+          nOnline: '{n} Online',
+          addComputer: 'Add Host',
+          distribute: 'Send Files',
+          backupRestore: 'Backup',
+          editMode: 'Edit Mode',
+          showMode: 'Show Mode',
+          settings: 'Settings',
+          themeMode: 'Theme',
+          themeBlue: 'Aurora Blue',
+          themeGold: 'Radiant Gold',
+          themeRed: 'Lava Red',
+          themeObsidian: 'Obsidian Black',
+          language: 'Language',
+          layoutView: 'Layout View',
+          viewGrid: 'Grid',
+          viewMonitor: 'Monitor',
+          viewStandard: 'Standard',
+          fontSize: 'Filename Size',
+          fontSm: 'Small',
+          fontMd: 'Medium',
+          fontLg: 'Large',
+          syncFlip: 'Multi-Host Sync',
+          kbNav: 'Keyboard Arrow / Space',
+          lockLayout: 'Lock Layout',
+          fileList: 'Files',
+          refresh: 'Refresh',
+          searchPh: 'Search files...',
+          noComputersSide: 'No hosts yet. Click "+ Add Host" above.',
+          dropToSend: 'Drop to Send',
+          offline: 'Offline',
+          online: 'Online',
+          dropLocalTip: 'Drop local files here to upload',
+          waitOnline: 'Waiting for host...',
+          curPage: 'Slide',
+          noFileSelected: 'No Slide Selected',
+          playing: 'ON AIR',
+          standby: 'Standby',
+          onAir: 'LIVE',
+          syncedCount: '{n} Synced',
+          desyncWarn: 'Page Desync',
+          progressInfo: '{pct}% · {rem} left',
+          readySync: 'Ready',
+          unbound: 'Empty Slot',
+          dropLeftFile: 'Drop file from left',
+          addNewCard: 'Add Slot',
+          edit: 'Edit',
+          remove: 'Remove',
+          filesCount: '{n} files',
+          pagesUnit: 'p',
+          firstPage: 'First',
+          prevPage: 'Prev',
+          nextPage: 'Next',
+          lastPage: 'Last',
+          pageNumPh: 'Page',
+          jumpGo: 'Go',
+          openFile: 'Open File',
+          fullscreenPlay: 'Start Show',
+          exitPlay: 'Exit Show',
+          closeFile: 'Close File',
+          allSync: 'All Sync ({n})',
+          onlyOne: 'Only {name}',
+          manageComputers: 'Manage Hosts',
+          addComputerTip: 'Enter host IP address (e.g. 192.168.1.50)',
+          computerNamePh: 'Name (e.g. Main PC)',
+          confirmAdd: 'Add & Connect',
+          addedComputers: 'Saved Hosts (click Edit to rename or change IP)',
+          noAddedYet: 'No hosts added yet',
+          saveEdit: 'Save',
+          done: 'Done',
+          displayName: 'Label',
+          displayNamePh: 'Session or speaker name',
+          boundFiles: 'Bound Files (drag more files from left to append)',
+          noBoundYet: 'No files bound yet',
+          delete: 'Delete',
+          cancel: 'Cancel',
+          save: 'Save',
+          dropHintTip: 'Tip: Drag local files directly onto any host or folder on the left to upload immediately.',
+          pickReceivers: '1. Target Hosts (multi-select)',
+          subfolder: 'Subfolder (optional)',
+          subfolderPh: 'Leave blank for root',
+          conflictPolicy: 'If File Exists',
+          conflictRename: 'Auto-rename (Keep both)',
+          conflictOverwrite: 'Overwrite existing',
+          pickFiles: '2. Choose or Drop Files',
+          clickOrDrop: 'Click to browse or drop files here',
+          noPickedFiles: 'No files selected',
+          close: 'Close',
+          startSend: 'Send Now',
+          backupTitle: 'Backup & Restore',
+          backupDesc: 'Export all host addresses, slot bindings, and preferences to a JSON file for quick restoration.',
+          exportBackup: 'Export Backup',
+          importBackup: 'Import Backup',
+          confirmClose: 'Close the active presentation? Active slideshow will stop.',
+          monitorEmpty: 'Select a slot below or a file on the left to monitor',
+        },
+        'ja': {
+          brand: 'StarOrbit プレゼン制御',
+          noOnline: '接続なし',
+          nOnline: '{n} 台オンライン',
+          addComputer: 'PC追加',
+          distribute: 'ファイル配信',
+          backupRestore: 'バックアップ',
+          editMode: '編集モード',
+          showMode: '本番モード',
+          settings: '設定',
+          themeMode: 'テーマ',
+          themeBlue: 'オーロラブルー',
+          themeGold: 'ラディアントゴールド',
+          themeRed: 'ラヴァレッド',
+          themeObsidian: 'オブシディアン',
+          language: '言語',
+          layoutView: '表示レイアウト',
+          viewGrid: 'グリッド',
+          viewMonitor: 'モニター',
+          viewStandard: '標準',
+          fontSize: 'ファイル名サイズ',
+          fontSm: '標準',
+          fontMd: '大',
+          fontLg: '特大',
+          syncFlip: '複数台同期送り',
+          kbNav: 'キーボード操作',
+          lockLayout: 'レイアウト固定',
+          fileList: 'ファイル一覧',
+          refresh: '更新',
+          searchPh: 'ファイル検索...',
+          noComputersSide: '上部の「+ PC追加」から接続してください',
+          dropToSend: 'ドロップで送信',
+          offline: 'オフライン',
+          online: 'オンライン',
+          dropLocalTip: 'ローカルファイルをドロップして送信',
+          waitOnline: '接続待機中',
+          curPage: '現在',
+          noFileSelected: 'ファイル未選択',
+          playing: '放映中',
+          standby: '待機中',
+          onAir: '放映中',
+          syncedCount: '{n} 台同期',
+          desyncWarn: 'ページ不一致',
+          progressInfo: '{pct}% · 残り {rem} 頁',
+          readySync: '準備完了',
+          unbound: '未割当',
+          dropLeftFile: '左からドロップ',
+          addNewCard: '追加',
+          edit: '編集',
+          remove: '削除',
+          filesCount: '{n}件',
+          pagesUnit: '頁',
+          firstPage: '先頭',
+          prevPage: '前へ',
+          nextPage: '次へ',
+          lastPage: '最後',
+          pageNumPh: '頁',
+          jumpGo: '移動',
+          openFile: 'ファイルを開く',
+          fullscreenPlay: '全画面放映',
+          exitPlay: '放映終了',
+          closeFile: 'ファイルを閉じる',
+          allSync: '全台同期({n})',
+          onlyOne: '{name} のみ',
+          manageComputers: 'PC管理',
+          addComputerTip: 'PCのIPアドレスを入力（例: 192.168.1.50）',
+          computerNamePh: '名前（例: メインPC）',
+          confirmAdd: '追加して接続',
+          addedComputers: '登録済みPC（「編集」で名前やIPを変更可能）',
+          noAddedYet: 'PCが登録されていません',
+          saveEdit: '保存',
+          done: '完了',
+          displayName: '表示名',
+          displayNamePh: 'セッション名を入力',
+          boundFiles: '割当済みファイル（左からドロップで追加）',
+          noBoundYet: '割当ファイルなし',
+          delete: '削除',
+          cancel: 'キャンセル',
+          save: '保存',
+          dropHintTip: 'ヒント：単一PCへの送信は左のPC・フォルダへ直接ドロップできます。',
+          pickReceivers: '1. 送信先PC（複数選択可）',
+          subfolder: 'サブフォルダ（任意）',
+          subfolderPh: '空欄でルートに保存',
+          conflictPolicy: '同名ファイル時',
+          conflictRename: '自動リネーム',
+          conflictOverwrite: '上書き保存',
+          pickFiles: '2. ファイルを選択またはドロップ',
+          clickOrDrop: 'クリックまたはファイルをドロップ',
+          noPickedFiles: '未選択',
+          close: '閉じる',
+          startSend: '送信開始',
+          backupTitle: 'バックアップと復元',
+          backupDesc: '登録PC・割当設定をJSONで書き出し／読み込みできます。',
+          exportBackup: 'エクスポート',
+          importBackup: 'インポート',
+          confirmClose: '現在のプレゼンを閉じますか？',
+          monitorEmpty: '下部のスロットまたは左のファイルを選択してください',
+        },
+        'ko': {
+          brand: 'StarOrbit 프레젠테이션 제어',
+          noOnline: '연결 없음',
+          nOnline: '{n}대 온라인',
+          addComputer: 'PC 추가',
+          distribute: '파일 배포',
+          backupRestore: '백업 / 복원',
+          editMode: '편집 모드',
+          showMode: '공연 모드',
+          settings: '설정',
+          themeMode: '테마',
+          themeBlue: '오로라 블루',
+          themeGold: '래디언트 골드',
+          themeRed: '라바 레드',
+          themeObsidian: '옵시디언 블랙',
+          language: '언어',
+          layoutView: '레이아웃',
+          viewGrid: '그리드',
+          viewMonitor: '모니터',
+          viewStandard: '표준',
+          fontSize: '파일명 크기',
+          fontSm: '보통',
+          fontMd: '크게',
+          fontLg: '매우 크게',
+          syncFlip: '다중 기기 동기화',
+          kbNav: '키보드 방향키 / 스페이스',
+          lockLayout: '레이아웃 잠금',
+          fileList: '파일 목록',
+          refresh: '새로고침',
+          searchPh: '파일 검색...',
+          noComputersSide: '상단 "+ PC 추가"로 연결하세요',
+          dropToSend: '드롭하여 전송',
+          offline: '오프라인',
+          online: '온라인',
+          dropLocalTip: '로컬 파일을 드롭하여 즉시 전송',
+          waitOnline: '연결 대기 중',
+          curPage: '현재',
+          noFileSelected: '파일 미선택',
+          playing: '재생 중',
+          standby: '대기 중',
+          onAir: '재생 중',
+          syncedCount: '{n}대 동기화',
+          desyncWarn: '페이지 불일치',
+          progressInfo: '{pct}% · {rem}쪽 남음',
+          readySync: '준비됨',
+          unbound: '비어 있음',
+          dropLeftFile: '왼쪽에서 파일 드롭',
+          addNewCard: '추가',
+          edit: '편집',
+          remove: '제거',
+          filesCount: '{n}개 파일',
+          pagesUnit: '쪽',
+          firstPage: '처음',
+          prevPage: '이전',
+          nextPage: '다음',
+          lastPage: '끝',
+          pageNumPh: '쪽',
+          jumpGo: '이동',
+          openFile: '파일 열기',
+          fullscreenPlay: '전체 화면 재생',
+          exitPlay: '재생 종료',
+          closeFile: '파일 닫기',
+          allSync: '전체 동기화({n})',
+          onlyOne: '{name}만 제어',
+          manageComputers: 'PC 관리',
+          addComputerTip: 'PC의 IP 주소를 입력하세요 (예: 192.168.1.50)',
+          computerNamePh: '이름 (예: 메인 PC)',
+          confirmAdd: '추가 및 연결',
+          addedComputers: '등록된 PC ("편집"으로 이름/IP 수정 가능)',
+          noAddedYet: '등록된 PC가 없습니다',
+          saveEdit: '저장',
+          done: '완료',
+          displayName: '표시 이름',
+          displayNamePh: '세션 또는 발표자 이름',
+          boundFiles: '연결된 파일 (왼쪽에서 드롭하여 추가)',
+          noBoundYet: '연결된 파일 없음',
+          delete: '삭제',
+          cancel: '취소',
+          save: '저장',
+          dropHintTip: '팁: 단일 PC 전송은 왼쪽 PC나 폴더에 파일을 바로 드롭하세요.',
+          pickReceivers: '1. 수신 PC 선택 (다중 선택)',
+          subfolder: '하위 폴더 (선택)',
+          subfolderPh: '비워두면 루트에 저장',
+          conflictPolicy: '동일 파일 존재 시',
+          conflictRename: '자동 이름 변경',
+          conflictOverwrite: '덮어쓰기',
+          pickFiles: '2. 파일 선택 또는 드롭',
+          clickOrDrop: '클릭하거나 파일을 여기에 드롭',
+          noPickedFiles: '선택된 파일 없음',
+          close: '닫기',
+          startSend: '전송 시작',
+          backupTitle: '설정 백업 및 복원',
+          backupDesc: 'PC 목록, 슬롯 구성 및 설정을 JSON 파일로 내보내거나 복원합니다.',
+          exportBackup: '백업 내보내기',
+          importBackup: '백업 가져오기',
+          confirmClose: '현재 프레젠테이션을 닫으시겠습니까?',
+          monitorEmpty: '아래 슬롯이나 왼쪽 파일을 선택하세요',
+        },
+      };
+
       const state = {
         defaultPort: DEFAULT_PORT,
-        theme: 'blue',       // blue(深海蓝) | amber(琥珀金) | red(石墨红) | dark(暗黑模式)
-        view: 'grid',        // grid(网格视图) | monitor(监看视图) | standard(标准视图)
+        theme: 'blue',       // blue(极光蓝) | gold(流光金) | red(熔岩红) | obsidian(曜石黑)
+        lang: 'zh-CN',       // zh-CN | zh-TW | en | ja | ko
+        view: 'grid',        // grid | monitor | standard
         font: 'md',          // sm | md | lg
         showMode: false,     // false=编辑模式 | true=演出模式
         syncFlip: true,
@@ -1266,6 +2025,26 @@
       let draggingFilePayload = null;
       let quickUploadHideTimer = null;
 
+      function t(key, vars = {}) {
+        const dict = I18N[state.lang] || I18N['zh-CN'];
+        let str = dict[key] ?? I18N['zh-CN'][key] ?? key;
+        for (const [k, v] of Object.entries(vars)) {
+          str = str.replaceAll(`{${k}}`, String(v));
+        }
+        return str;
+      }
+
+      function applyStaticI18n() {
+        document.title = t('brand');
+        document.getElementById('brandTitle').textContent = t('brand');
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+          el.textContent = t(el.getAttribute('data-i18n'));
+        });
+        document.querySelectorAll('[data-i18n-ph]').forEach(el => {
+          el.setAttribute('placeholder', t(el.getAttribute('data-i18n-ph')));
+        });
+      }
+
       function pad2(n) { return String(Math.max(0, Number(n) || 0)).padStart(2, '0'); }
       function esc(s) {
         return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -1283,7 +2062,7 @@
         const dot = document.getElementById('toastDot');
         const txt = document.getElementById('toastText');
         txt.textContent = msg;
-        dot.style.background = tone === 'danger' ? 'var(--danger)' : tone === 'warn' ? 'var(--warn)' : tone === 'live' ? 'var(--live)' : 'var(--accent)';
+        dot.style.background = tone === 'danger' ? 'var(--danger)' : tone === 'warn' ? 'var(--warn)' : tone === 'live' ? 'var(--live-bright)' : 'var(--accent)';
         box.classList.remove('hidden');
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => box.classList.add('hidden'), 2600);
@@ -1298,6 +2077,7 @@
         return {
           defaultPort: state.defaultPort,
           theme: state.theme,
+          lang: state.lang,
           view: state.view,
           font: state.font,
           syncFlip: state.syncFlip,
@@ -1311,7 +2091,10 @@
 
       function applyConfigPayload(parsed) {
         if (!parsed || typeof parsed !== 'object') return;
-        if (['blue', 'amber', 'red', 'dark'].includes(parsed.theme)) state.theme = parsed.theme;
+        const themeMap = { amber: 'gold', dark: 'obsidian' };
+        const rawTheme = themeMap[parsed.theme] || parsed.theme;
+        if (['blue', 'gold', 'red', 'obsidian'].includes(rawTheme)) state.theme = rawTheme;
+        if (['zh-CN', 'zh-TW', 'en', 'ja', 'ko'].includes(parsed.lang)) state.lang = parsed.lang;
         if (['grid', 'monitor', 'standard'].includes(parsed.view)) state.view = parsed.view;
         if (['sm', 'md', 'lg'].includes(parsed.font)) state.font = parsed.font;
         if (typeof parsed.syncFlip === 'boolean') state.syncFlip = parsed.syncFlip;
@@ -1449,7 +2232,7 @@
           for (const [tid, waiter] of pendingUploadAcks.entries()) {
             if (waiter.machineId === m.id) {
               pendingUploadAcks.delete(tid);
-              waiter.reject(new Error('电脑连接已断开'));
+              waiter.reject(new Error('Disconnected'));
             }
           }
           renderAll();
@@ -1506,7 +2289,6 @@
         if (msg.type === 'register_machine' || msg.type === 'pong') {
           const info = msg.machine || msg;
           if (info.name && (!m.name || m.name === m.ip)) {
-            // 默认去掉括号里的冗余 IP，只保留简洁主机名
             m.name = String(info.hostname || info.name).replace(/\s*\(\d+\.\d+\.\d+\.\d+\)\s*$/, '').trim() || m.ip;
             saveConfig();
           }
@@ -1522,13 +2304,13 @@
           return;
         }
         if (msg.type === 'telemetry') {
-          const t = msg.telemetry || {};
-          const activeFile = t.active_file || '';
+          const tData = msg.telemetry || {};
+          const activeFile = tData.active_file || '';
           const baseName = activeFile ? activeFile.split(/[\\/]/).pop() : '';
-          const cur = Number(t.current_page || 0);
-          const tot = Number(t.total_pages || 0);
-          const playing = t.status === 'playing';
-          const opened = t.status === 'opened' || playing;
+          const cur = Number(tData.current_page || 0);
+          const tot = Number(tData.total_pages || 0);
+          const playing = tData.status === 'playing';
+          const opened = tData.status === 'opened' || playing;
 
           for (const btn of state.buttons) {
             for (const b of btn.bindings) {
@@ -1557,7 +2339,7 @@
           return;
         }
         if (msg.type === 'ack' && msg.ok === false) {
-          showToast(msg.message || '受控电脑执行失败', 'danger');
+          showToast(msg.message || 'Action failed', 'danger');
         }
       }
 
@@ -1592,35 +2374,35 @@
 
       function runAction(action) {
         const bindings = getCurrentBindings();
-        if (!bindings.length) { showToast('请先选择一个台本或左侧文件', 'warn'); return; }
+        if (!bindings.length) { showToast(t('noFileSelected'), 'warn'); return; }
         if (action === 'close') {
-          if (!window.confirm('确认关闭当前演示文稿？若正在放映将会退出。')) return;
+          if (!window.confirm(t('confirmClose'))) return;
         }
         const backendAction = action === 'exit' ? 'stop_play' : action;
         const { sent, targets } = emitCmd(bindings, backendAction);
-        if (sent === 0) { showToast('受控电脑未在线，指令未送达', 'danger'); return; }
+        if (sent === 0) { showToast(t('noOnline'), 'danger'); return; }
 
         if (action === 'open') {
           targets.forEach(b => { b.isOpen = true; b.isPlaying = false; });
-          showToast(`已打开文件（${sent} 台）`, 'accent');
+          showToast(`${t('openFile')} (${sent})`, 'accent');
         } else if (action === 'play') {
           targets.forEach(b => { b.isOpen = true; b.isPlaying = true; });
-          showToast(`已开始全屏放映（${sent} 台）`, 'live');
+          showToast(`${t('fullscreenPlay')} (${sent})`, 'live');
         } else if (action === 'exit') {
           targets.forEach(b => { b.isPlaying = false; });
-          showToast('已退出放映', 'accent');
+          showToast(t('exitPlay'), 'accent');
         } else if (action === 'close') {
           targets.forEach(b => { b.isPlaying = false; b.isOpen = false; b.currentPage = 1; });
-          showToast('已关闭文件', 'accent');
+          showToast(t('closeFile'), 'accent');
         }
         renderAll();
       }
 
       function stepSlide(delta) {
         const bindings = getCurrentBindings();
-        if (!bindings.length) { showToast('请先选择要控制的台本或文件', 'warn'); return; }
+        if (!bindings.length) { showToast(t('noFileSelected'), 'warn'); return; }
         const { sent, targets } = emitCmd(bindings, delta > 0 ? 'next' : 'prev');
-        if (sent === 0) { showToast('受控电脑未在线，翻页未送达', 'danger'); return; }
+        if (sent === 0) { showToast(t('noOnline'), 'danger'); return; }
         targets.forEach(b => {
           const nextP = (b.currentPage || 1) + delta;
           const maxP = b.pages > 0 ? b.pages : 9999;
@@ -1631,21 +2413,21 @@
 
       function gotoSlide(pageNum) {
         const bindings = getCurrentBindings();
-        if (!bindings.length) { showToast('请先选择目标台本或文件', 'warn'); return; }
+        if (!bindings.length) { showToast(t('noFileSelected'), 'warn'); return; }
         const p = Math.max(1, parseInt(pageNum, 10) || 1);
         const { sent, targets } = emitCmd(bindings, 'goto', p);
-        if (sent === 0) { showToast('受控电脑未在线，跳页未送达', 'danger'); return; }
+        if (sent === 0) { showToast(t('noOnline'), 'danger'); return; }
         targets.forEach(b => {
           const maxP = b.pages > 0 ? b.pages : p;
           b.currentPage = Math.max(1, Math.min(maxP, p));
         });
-        showToast(`已跳转至第 ${p} 页`, 'accent');
+        showToast(`${t('jumpGo')} #${p}`, 'accent');
         renderAll();
       }
 
       function gotoLastSlide() {
         const bindings = getCurrentBindings();
-        if (!bindings.length) { showToast('请先选择目标台本或文件', 'warn'); return; }
+        if (!bindings.length) { showToast(t('noFileSelected'), 'warn'); return; }
         const targets = getPagingTargets(bindings);
         let sent = 0;
         for (const b of targets) {
@@ -1655,18 +2437,19 @@
             if (b.pages > 0) b.currentPage = b.pages;
           }
         }
-        if (sent === 0) { showToast('受控电脑未在线，指令未送达', 'danger'); return; }
-        showToast('已跳转至末页', 'accent');
+        if (sent === 0) { showToast(t('noOnline'), 'danger'); return; }
+        showToast(t('lastPage'), 'accent');
         renderAll();
       }
 
       // ===== 渲染 =====
       function renderTopbar() {
+        applyStaticI18n();
         const onlineCount = state.machines.filter(m => m.online).length;
         const badge = document.getElementById('onlineBadgeBtn');
         const txt = document.getElementById('onlineBadgeText');
         badge.className = onlineCount > 0 ? 'online-badge ok' : 'online-badge';
-        txt.textContent = onlineCount > 0 ? `${onlineCount} 台电脑在线` : '暂无电脑在线';
+        txt.textContent = onlineCount > 0 ? t('nOnline', { n: onlineCount }) : t('noOnline');
 
         document.getElementById('machineStrip').innerHTML = state.machines.map(m => `
           <button type="button" class="machine-chip ${m.online ? 'online' : ''}" data-open-machines="1" title="${esc(m.ip)}">
@@ -1677,10 +2460,11 @@
 
         const modeBtn = document.getElementById('btnShowMode');
         modeBtn.classList.toggle('show-on', state.showMode);
-        document.getElementById('btnShowModeText').textContent = state.showMode ? '演出模式' : '编辑模式';
+        document.getElementById('btnShowModeText').textContent = state.showMode ? t('showMode') : t('editMode');
 
         document.body.className = `theme-${state.theme}`;
         document.querySelectorAll('[data-theme]').forEach(b => b.classList.toggle('on', b.getAttribute('data-theme') === state.theme));
+        document.querySelectorAll('[data-lang]').forEach(b => b.classList.toggle('on', b.getAttribute('data-lang') === state.lang));
         document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.getAttribute('data-view') === state.view));
         document.querySelectorAll('[data-font]').forEach(b => b.classList.toggle('on', b.getAttribute('data-font') === state.font));
         document.getElementById('chkSyncFlip').checked = state.syncFlip;
@@ -1698,10 +2482,10 @@
         if (bindings.length > 1) {
           swBtn.classList.remove('hidden');
           if (state.pageControlTargetIndex === -1) {
-            swBtn.textContent = `全部同步(${bindings.length}台)`;
+            swBtn.textContent = t('allSync', { n: bindings.length });
           } else {
             const focusedRef = bindings[state.pageControlTargetIndex];
-            swBtn.textContent = `仅控 ${getMachine(focusedRef?.machineId)?.name || '单台'}`;
+            swBtn.textContent = t('onlyOne', { name: getMachine(focusedRef?.machineId)?.name || 'PC' });
           }
         } else {
           swBtn.classList.add('hidden');
@@ -1723,9 +2507,8 @@
                   data-toggle-folder="${esc(m.id)}||${esc(n.path || n.id || n.name)}"
                   data-drop-machine="${esc(m.id)}"
                   data-drop-subfolder="${esc(nextRel)}"
-                  title="可直接拖入本地文件发送到此文件夹"
                 >
-                  <span>${exp ? '▾' : '▸'} 📁</span>
+                  <svg class="ico" style="width:13px;height:13px;" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
                   <span class="truncate">${esc(n.name)}</span>
                 </div>
                 ${exp ? inner : ''}
@@ -1746,8 +2529,11 @@
                   data-pages="${Number(n.pages || 0)}"
                   title="${esc(n.name)}"
                 >
-                  <span class="truncate">${isPlaying || isSel ? '▶ ' : ''}${esc(n.name)}</span>
-                  <span class="mono" style="font-size:10px;opacity:0.7;flex-shrink:0;">${n.pages > 0 ? n.pages + '页' : ''}</span>
+                  <span style="display:flex;align-items:center;gap:6px;min-width:0;">
+                    <svg class="ico" style="width:13px;height:13px;opacity:0.8;" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                    <span class="truncate">${esc(n.name)}</span>
+                  </span>
+                  <span class="mono" style="font-size:10px;opacity:0.7;flex-shrink:0;">${n.pages > 0 ? n.pages + t('pagesUnit') : ''}</span>
                 </div>
               </div>
             `;
@@ -1759,18 +2545,19 @@
       function sidebarHtml() {
         const q = (state.searchQuery || '').trim().toLowerCase();
         const body = !state.machines.length
-          ? `<div style="text-align:center;color:var(--text-dim);padding:34px 8px;font-size:12px;">暂无舞台电脑<br/>点上方「+ 添加电脑」连接</div>`
+          ? `<div style="text-align:center;color:var(--text-dim);padding:34px 8px;font-size:12px;line-height:1.6;">${esc(t('noComputersSide'))}</div>`
           : state.machines.map(m => {
               const tree = renderNodesHtml(m, m.folders, 0, q, '');
               return `
                 <div class="side-machine-box" data-drop-machine="${esc(m.id)}" data-drop-subfolder="">
                   <div class="side-machine-head">
-                    <span class="truncate" style="color:${m.online ? 'var(--text-main)' : 'var(--text-dim)'};">
-                      <span style="color:${m.online ? 'var(--live)' : '#64748b'};">●</span> ${esc(m.name)}
+                    <span class="truncate" style="display:flex;align-items:center;gap:6px;color:${m.online ? 'var(--text-main)' : 'var(--text-dim)'};">
+                      <span style="width:7px;height:7px;border-radius:50%;background:${m.online ? 'var(--live-bright)' : '#64748b'};flex-shrink:0;"></span>
+                      <span class="truncate">${esc(m.name)}</span>
                     </span>
-                    <span style="font-size:11px;color:${m.online ? 'var(--text-dim)' : 'var(--danger)'};">${m.online ? '拖入即传' : '离线'}</span>
+                    <span style="font-size:10.5px;color:${m.online ? 'var(--text-dim)' : 'var(--danger)'};">${m.online ? esc(t('dropToSend')) : esc(t('offline'))}</span>
                   </div>
-                  ${tree || `<div style="font-size:11px;color:var(--text-dim);padding:6px 4px;text-align:center;">${m.online ? '拖入本地文件即可发送' : '等待电脑上线'}</div>`}
+                  ${tree || `<div style="font-size:11px;color:var(--text-dim);padding:6px 4px;text-align:center;">${m.online ? esc(t('dropLocalTip')) : esc(t('waitOnline'))}</div>`}
                 </div>
               `;
             }).join('');
@@ -1778,56 +2565,113 @@
         return `
           <aside class="panel-box">
             <div class="section-head">
-              <span>文件列表</span>
-              <div style="display:flex;align-items:center;gap:6px;">
-                <button type="button" id="btnAddMachineSide" class="mini-btn accent">+ 添加电脑</button>
-                <button type="button" id="btnRefreshFiles" class="mini-btn">刷新</button>
-              </div>
+              <span style="display:flex;align-items:center;gap:7px;">
+                <svg class="ico" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                <span>${esc(t('fileList'))}</span>
+              </span>
+              <button type="button" id="btnRefreshFiles" class="mini-btn">
+                <svg class="ico" style="width:12px;height:12px;" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                <span>${esc(t('refresh'))}</span>
+              </button>
             </div>
-            <input type="text" id="treeSearchBox" class="side-search" value="${esc(state.searchQuery)}" placeholder="搜索文件名..." />
+            <div class="search-wrap">
+              <svg class="ico" style="width:14px;height:14px;" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" id="treeSearchBox" class="side-search" value="${esc(state.searchQuery)}" placeholder="${esc(t('searchPh'))}" />
+            </div>
             <div class="panel-scroll">${body}</div>
           </aside>
         `;
       }
 
-      function hudMeterHtml(bindings) {
+      function cockpitMeterHtml(bindings) {
         const ref = bindings.length
           ? (state.pageControlTargetIndex >= 0 && bindings[state.pageControlTargetIndex] ? bindings[state.pageControlTargetIndex] : bindings[0])
           : null;
-        const curStr = ref ? String(ref.currentPage || 1) : '--';
-        const totStr = ref && ref.pages > 0 ? String(ref.pages) : '--';
-        const pct = ref && ref.pages > 0 ? Math.min(100, Math.round(((ref.currentPage || 1) / ref.pages) * 100)) : 0;
+        const curNum = ref ? (ref.currentPage || 1) : 0;
+        const totNum = ref && ref.pages > 0 ? ref.pages : 0;
+        const curStr = ref ? String(curNum) : '--';
+        const totStr = totNum > 0 ? String(totNum) : '--';
+        const pct = totNum > 0 ? Math.min(100, Math.round((curNum / totNum) * 100)) : 0;
+        const rem = totNum > 0 ? Math.max(0, totNum - curNum) : 0;
         const anyPlaying = bindings.some(b => b.isPlaying);
         const hasDesync = bindings.length > 1 && new Set(bindings.map(b => b.currentPage || 1)).size > 1;
 
-        let title = '未选择文件';
+        let title = t('noFileSelected');
         if (state.activeTarget.mode === 'button') {
           const idx = state.buttons.findIndex(b => b.id === state.activeTarget.buttonId);
           const btn = state.buttons[idx];
-          if (btn) title = `${pad2(idx + 1)} · ${btn.name || btn.bindings[0]?.fileName || '未命名'}`;
+          if (btn) title = `${pad2(idx + 1)} · ${btn.name || btn.bindings[0]?.fileName || t('unbound')}`;
         } else if (state.activeTarget.mode === 'singleFile') {
-          title = state.activeTarget.fileName || '单文件控制';
+          title = state.activeTarget.fileName || t('noFileSelected');
+        }
+
+        const refPage = bindings[0]?.currentPage || 1;
+        let rightContent = '';
+        if (bindings.length > 1) {
+          rightContent = `
+            <div class="sync-big ${hasDesync ? 'warn' : 'ok'}">${hasDesync ? esc(t('desyncWarn')) : esc(t('syncedCount', { n: bindings.length }))}</div>
+            <div class="sync-mini-list">
+              ${bindings.map((b, i) => {
+                const m = getMachine(b.machineId);
+                const desync = (b.currentPage || 1) !== refPage;
+                const focused = state.pageControlTargetIndex === i;
+                return `<button type="button" class="sync-mini-pill mono ${focused ? 'focused' : ''} ${desync ? 'desync' : ''}" data-focus-binding="${i}">${esc(m ? m.name : 'PC')} ${b.currentPage || 1}</button>`;
+              }).join('')}
+            </div>
+          `;
+        } else if (totNum > 0) {
+          rightContent = `
+            <div class="sync-big mono">${pct}%</div>
+            <div class="cockpit-kicker">${esc(t('progressInfo', { pct, rem }))}</div>
+          `;
+        } else {
+          rightContent = `
+            <div class="sync-big" style="color:var(--text-dim);">${esc(t('readySync'))}</div>
+            <div class="cockpit-kicker">${esc(state.machines.filter(m => m.online).length > 0 ? t('nOnline', { n: state.machines.filter(m => m.online).length }) : t('noOnline'))}</div>
+          `;
         }
 
         return `
-          <div class="hud-meter ${anyPlaying ? 'is-live' : ''}">
-            <div class="meter-label">当前页</div>
-            <div class="meter-scale-row">
-              <div class="tick-bar"></div>
-              <div class="meter-page mono">${curStr}<span> / ${totStr}</span></div>
-              <div class="tick-bar"></div>
+          <section class="cockpit-meter ${anyPlaying ? 'is-live' : ''}">
+            <svg class="cockpit-wings-svg" viewBox="0 0 1000 120" preserveAspectRatio="none">
+              <defs>
+                <linearGradient id="wingGradL" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="var(--wing-left)" stop-opacity="0.08"/>
+                  <stop offset="65%" stop-color="var(--wing-left)" stop-opacity="0.92"/>
+                  <stop offset="100%" stop-color="var(--wing-left)" stop-opacity="0.15"/>
+                </linearGradient>
+                <linearGradient id="wingGradR" x1="100%" y1="0%" x2="0%" y2="0%">
+                  <stop offset="0%" stop-color="var(--wing-right)" stop-opacity="0.08"/>
+                  <stop offset="65%" stop-color="var(--wing-right)" stop-opacity="0.92"/>
+                  <stop offset="100%" stop-color="var(--wing-right)" stop-opacity="0.15"/>
+                </linearGradient>
+              </defs>
+              <path class="wing-glow-l" d="M 10 34 Q 160 8 275 22 L 325 94" fill="none" stroke="url(#wingGradL)" stroke-width="2.5"/>
+              <path d="M 28 102 L 315 102" fill="none" stroke="var(--wing-left)" stroke-opacity="0.22" stroke-width="1"/>
+              <path class="wing-glow-r" d="M 990 34 Q 840 8 725 22 L 675 94" fill="none" stroke="url(#wingGradR)" stroke-width="2.5"/>
+              <path d="M 972 102 L 685 102" fill="none" stroke="var(--wing-right)" stroke-opacity="0.22" stroke-width="1"/>
+            </svg>
+
+            <div class="cockpit-left">
+              <div class="cockpit-kicker">${esc(t('curPage'))}</div>
+              <div class="cockpit-page mono">${curStr}<span>/ ${totStr}</span></div>
             </div>
-            <div class="meter-sub">
-              <span class="truncate" style="max-width:460px;">${esc(title)}</span>
-              <span class="status-pill ${anyPlaying ? 'live' : ''}">${anyPlaying ? '● 正在放映' : '● 待命'}</span>
-              ${hasDesync ? `<span class="status-pill danger">⚠ 页码不一致</span>` : ''}
+
+            <div class="cockpit-center">
+              <div class="cockpit-title truncate">${esc(title)}</div>
+              <span class="status-pill ${anyPlaying ? 'live' : ''}">
+                <span style="width:6px;height:6px;border-radius:50%;background:currentColor;" class="${anyPlaying ? 'live-pulse' : ''}"></span>
+                ${esc(anyPlaying ? t('playing') : t('standby'))}
+              </span>
+              <div class="progress-track"><div class="progress-fill" style="width:${pct}%;"></div></div>
             </div>
-            <div class="progress-track"><div class="progress-fill" style="width:${pct}%;"></div></div>
-          </div>
+
+            <div class="cockpit-right">${rightContent}</div>
+          </section>
         `;
       }
 
-      function hudCardHtml(btn, idx) {
+      function cueCardHtml(btn, idx) {
         const code = pad2(idx + 1);
         const sel = state.activeTarget.mode === 'button' && state.activeTarget.buttonId === btn.id;
         const live = btn.bindings.some(b => b.isPlaying);
@@ -1839,11 +2683,14 @@
               <div class="card-top">
                 <div class="card-top-left">
                   <span class="card-num mono">${code}</span>
-                  <span class="card-title truncate" style="color:var(--text-dim);">${esc(btn.name || '待绑定')}</span>
+                  <span class="card-title truncate" style="color:var(--text-dim);">${esc(btn.name || t('unbound'))}</span>
                 </div>
-                ${state.editLocked ? '' : `<button type="button" class="mini-btn" data-edit-btn="${esc(btn.id)}">编辑</button>`}
+                ${state.editLocked ? '' : `<button type="button" class="mini-btn" data-edit-btn="${esc(btn.id)}">${esc(t('edit'))}</button>`}
               </div>
-              <div class="empty-slot-box">拖入左侧文件</div>
+              <div class="empty-slot-box">
+                <svg class="ico" style="width:20px;height:20px;opacity:0.55;" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+                <span>${esc(t('dropLeftFile'))}</span>
+              </div>
             </div>
           `;
         }
@@ -1854,13 +2701,13 @@
               const grad = SLIDE_GRADIENTS[idx % SLIDE_GRADIENTS.length];
               const bgStyle = first.thumbnail ? `background-image:url('${first.thumbnail}');` : `background:${grad};`;
               const ext = fileExtBadge(first.fileName);
-              const pageTag = first.pages > 0 ? `${ext} · ${first.pages}页` : ext;
+              const pageTag = first.pages > 0 ? `${ext} · ${first.pages}${t('pagesUnit')}` : ext;
               return `
                 <div class="thumb-stage" style="${bgStyle}">
                   <div class="thumb-overlay"></div>
                   ${first.thumbnail ? '' : `<div class="thumb-placeholder-lines"><div class="ph-l1"></div><div class="ph-l2"></div></div>`}
                   <div class="thumb-meta-row">
-                    <span class="thumb-pill mono">${live ? `第 ${first.currentPage || 1} 页` : ''}</span>
+                    <span class="thumb-pill mono">${live ? `${first.currentPage || 1}/${first.pages || '--'}` : ''}</span>
                     <span class="thumb-pill mono">${pageTag}</span>
                   </div>
                 </div>
@@ -1872,7 +2719,7 @@
                 const grad = SLIDE_GRADIENTS[(idx * 2 + bi) % SLIDE_GRADIENTS.length];
                 const bgStyle = b.thumbnail ? `background-image:url('${b.thumbnail}');` : `background:${grad};`;
                 const ext = fileExtBadge(b.fileName);
-                const pageTag = b.pages > 0 ? `${ext} · ${b.pages}页` : ext;
+                const pageTag = b.pages > 0 ? `${ext} · ${b.pages}${t('pagesUnit')}` : ext;
                 return `
                   <div class="thumb-cell">
                     <div class="thumb-stage" style="${bgStyle}">
@@ -1890,16 +2737,15 @@
             </div>`;
 
         return `
-          <div class="hud-card ${live ? 'is-live' : sel ? 'is-selected' : ''}" data-pick-btn="${esc(btn.id)}" data-drop-btn="${esc(btn.id)}">
-            <div class="card-glow-bar ${live ? 'live-pulse' : ''}"></div>
+          <div class="cue-card ${live ? 'is-live' : sel ? 'is-selected' : ''}" data-pick-btn="${esc(btn.id)}" data-drop-btn="${esc(btn.id)}">
             <div class="card-top">
               <div class="card-top-left">
                 <span class="card-num mono">${code}</span>
                 <span class="card-title truncate">${esc(displayTitle)}</span>
               </div>
               <div class="card-top-right">
-                ${live ? `<span class="live-badge">放映中</span>` : (btn.bindings.length > 1 ? `<span class="mini-btn">${btn.bindings.length}个文件</span>` : '')}
-                ${state.editLocked ? '' : `<button type="button" class="mini-btn" data-edit-btn="${esc(btn.id)}">编辑</button>`}
+                ${live ? `<span class="live-badge">${esc(t('onAir'))}</span>` : (btn.bindings.length > 1 ? `<span class="mini-btn">${esc(t('filesCount', { n: btn.bindings.length }))}</span>` : '')}
+                ${state.editLocked ? '' : `<button type="button" class="mini-btn" data-edit-btn="${esc(btn.id)}">${esc(t('edit'))}</button>`}
               </div>
             </div>
             ${thumbBody}
@@ -1907,24 +2753,14 @@
         `;
       }
 
-      function multiMachineStripHtml(bindings) {
-        if (bindings.length < 2) return '';
-        const refPage = bindings[0].currentPage || 1;
+      function addTailCardHtml() {
+        if (state.showMode || state.editLocked) return '';
         return `
-          <div class="multi-bar">
-            <span style="color:var(--text-dim);font-weight:700;flex-shrink:0;">多机状态（点单台可微调）：</span>
-            ${bindings.map((b, i) => {
-              const m = getMachine(b.machineId);
-              const desync = (b.currentPage || 1) !== refPage;
-              const focused = state.pageControlTargetIndex === i;
-              return `
-                <button type="button" class="multi-chip ${focused ? 'focused' : ''} ${desync ? 'desync' : ''}" data-focus-binding="${i}">
-                  <span style="font-weight:800;">${esc(m ? m.name : '电脑')}</span>
-                  <span class="mono" style="color:${desync ? 'var(--danger)' : 'var(--live)'};font-weight:800;">${b.currentPage || 1}/${b.pages > 0 ? b.pages : '--'}</span>
-                </button>
-              `;
-            }).join('')}
-          </div>
+          <button type="button" id="btnAddNewChannel" class="add-tail-card" title="${esc(t('addNewCard'))}">
+            <span class="add-plus-ring">
+              <svg class="ico ico-lg" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+            </span>
+          </button>
         `;
       }
 
@@ -1932,21 +2768,17 @@
         const bindings = getCurrentBindings();
         const stage = document.getElementById('stage');
         const visibleButtons = state.buttons.map((b, idx) => ({ b, idx })).filter(({ b }) => !state.showMode || b.bindings.length > 0);
-        const addBtnHtml = state.showMode || state.editLocked
-          ? ''
-          : `<div class="add-bar"><button type="button" id="btnAddNewChannel" class="mini-btn accent">+ 新增</button></div>`;
 
         if (state.view === 'grid') {
           const rightArea = `
             <div class="right-column">
-              ${hudMeterHtml(bindings)}
-              ${addBtnHtml}
+              ${cockpitMeterHtml(bindings)}
               <div class="panel-scroll">
                 <div class="grid-3">
-                  ${visibleButtons.map(({ b, idx }) => hudCardHtml(b, idx)).join('')}
+                  ${visibleButtons.map(({ b, idx }) => cueCardHtml(b, idx)).join('')}
+                  ${addTailCardHtml()}
                 </div>
               </div>
-              ${multiMachineStripHtml(bindings)}
             </div>
           `;
           stage.innerHTML = state.showMode
@@ -1961,10 +2793,9 @@
                   const bgStyle = b.thumbnail ? `background-image:url('${b.thumbnail}');` : `background:${grad};`;
                   const focused = state.pageControlTargetIndex === i;
                   return `
-                    <div class="hud-card ${focused || b.isPlaying ? 'is-selected' : ''}" data-focus-binding="${i}">
-                      <div class="card-glow-bar"></div>
+                    <div class="cue-card ${b.isPlaying ? 'is-live' : focused ? 'is-selected' : ''}" data-focus-binding="${i}">
                       <div class="card-top">
-                        <span class="card-title truncate">${esc(m ? m.name : '电脑')}</span>
+                        <span class="card-title truncate">${esc(m ? m.name : 'PC')}</span>
                         <span class="mini-btn mono">${b.currentPage || 1}/${b.pages > 0 ? b.pages : '--'}</span>
                       </div>
                       <div class="thumb-stage" style="${bgStyle}">
@@ -1980,7 +2811,7 @@
                   `;
                 }).join('')}
               </div>`
-            : `<div class="empty-slot-box" style="min-height:200px;">选择下方条目或左侧文件，即可并排监看各台电脑画面</div>`;
+            : `<div class="empty-slot-box" style="min-height:190px;">${esc(t('monitorEmpty'))}</div>`;
 
           const strip = `
             <div class="grid-6">
@@ -1988,22 +2819,22 @@
                 const sel = state.activeTarget.mode === 'button' && state.activeTarget.buttonId === btn.id;
                 const live = btn.bindings.some(b => b.isPlaying);
                 return `
-                  <button type="button" data-pick-btn="${esc(btn.id)}" data-drop-btn="${esc(btn.id)}" class="hud-card ${live ? 'is-live' : sel ? 'is-selected' : ''}" style="padding:8px 10px;text-align:left;gap:4px;">
+                  <button type="button" data-pick-btn="${esc(btn.id)}" data-drop-btn="${esc(btn.id)}" class="cue-card ${live ? 'is-live' : sel ? 'is-selected' : ''}" style="padding:8px 10px;text-align:left;gap:4px;">
                     <div style="display:flex;justify-content:space-between;font-size:11px;" class="mono">
-                      <span style="font-weight:900;color:${live ? 'var(--live)' : 'var(--accent)'};">${pad2(idx + 1)}</span>
-                      <span style="color:var(--text-dim);">${btn.bindings.length}台</span>
+                      <span style="font-weight:900;color:${live ? 'var(--live-bright)' : 'var(--accent)'};">${pad2(idx + 1)}</span>
+                      <span style="color:var(--text-dim);">${btn.bindings.length}</span>
                     </div>
-                    <div class="truncate" style="font-size:12px;font-weight:700;">${esc(btn.name || btn.bindings[0]?.fileName || '待绑定')}</div>
+                    <div class="truncate" style="font-size:12px;font-weight:700;">${esc(btn.name || btn.bindings[0]?.fileName || t('unbound'))}</div>
                   </button>
                 `;
               }).join('')}
+              ${state.showMode || state.editLocked ? '' : `<button type="button" id="btnAddNewChannel" class="add-tail-card" style="min-height:56px;"><svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>`}
             </div>
           `;
 
           const rightArea = `
             <div class="right-column">
-              ${hudMeterHtml(bindings)}
-              ${addBtnHtml}
+              ${cockpitMeterHtml(bindings)}
               <div class="panel-scroll">
                 ${monitorCards}
                 ${strip}
@@ -2020,11 +2851,11 @@
           const midPanel = `
             <section class="panel-box">
               <div class="section-head">
-                <span class="status-pill ${anyPlaying ? 'live' : ''}">${anyPlaying ? '● 正在放映' : '● 待命'}</span>
+                <span class="status-pill ${anyPlaying ? 'live' : ''}">${esc(anyPlaying ? t('playing') : t('standby'))}</span>
               </div>
               <div style="flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;background:var(--bg-inset);border:1px solid var(--border-soft);border-radius:12px;padding:24px 14px;">
-                <div class="truncate" style="font-size:13px;color:var(--text-dim);max-width:100%;">${esc(ref ? ref.fileName : '未选择文件')}</div>
-                <div class="meter-page mono" style="font-size:54px;">${ref ? (ref.currentPage || 1) : '--'}<span> / ${ref && ref.pages > 0 ? ref.pages : '--'}</span></div>
+                <div class="truncate" style="font-size:13px;color:var(--text-dim);max-width:100%;">${esc(ref ? ref.fileName : t('noFileSelected'))}</div>
+                <div class="cockpit-page mono" style="font-size:52px;">${ref ? (ref.currentPage || 1) : '--'}<span>/ ${ref && ref.pages > 0 ? ref.pages : '--'}</span></div>
                 <div class="progress-track" style="width:82%;"><div class="progress-fill" style="width:${pct}%;"></div></div>
               </div>
               <div style="display:flex;flex-direction:column;gap:7px;max-height:38%;overflow-y:auto;">
@@ -2032,9 +2863,9 @@
                   const m = getMachine(b.machineId);
                   return `
                     <div data-focus-binding="${i}" style="display:flex;justify-content:space-between;gap:8px;padding:9px 11px;border-radius:8px;background:var(--bg-inset);border:1px solid var(--border-soft);font-size:12px;cursor:pointer;">
-                      <span style="font-weight:800;flex-shrink:0;">${esc(m ? m.name : '电脑')}</span>
+                      <span style="font-weight:800;flex-shrink:0;">${esc(m ? m.name : 'PC')}</span>
                       <span class="truncate" style="flex:1;color:var(--text-dim);">${esc(b.fileName)}</span>
-                      <span class="mono" style="font-weight:800;color:var(--live);flex-shrink:0;">${b.currentPage || 1}/${b.pages > 0 ? b.pages : '--'}</span>
+                      <span class="mono" style="font-weight:800;color:var(--live-bright);flex-shrink:0;">${b.currentPage || 1}/${b.pages > 0 ? b.pages : '--'}</span>
                     </div>
                   `;
                 }).join('')}
@@ -2043,10 +2874,10 @@
           `;
           const rightPanel = `
             <section class="panel-box">
-              ${addBtnHtml}
               <div class="panel-scroll">
                 <div class="grid-2">
-                  ${visibleButtons.map(({ b, idx }) => hudCardHtml(b, idx)).join('')}
+                  ${visibleButtons.map(({ b, idx }) => cueCardHtml(b, idx)).join('')}
+                  ${addTailCardHtml()}
                 </div>
               </div>
             </section>
@@ -2062,7 +2893,7 @@
         renderStage();
       }
 
-      // ===== 电脑管理弹窗（支持二次改名 / 改 IP） =====
+      // ===== 电脑管理弹窗（支持二次编辑改名 / 改 IP） =====
       function openMachineModal() {
         state.editingMachineId = null;
         renderMachineManageList();
@@ -2073,33 +2904,33 @@
       function renderMachineManageList() {
         const box = document.getElementById('machineManageList');
         if (!state.machines.length) {
-          box.innerHTML = `<div style="text-align:center;color:var(--text-dim);padding:12px;">还没有添加电脑</div>`;
+          box.innerHTML = `<div style="text-align:center;color:var(--text-dim);padding:12px;">${esc(t('noAddedYet'))}</div>`;
           return;
         }
         box.innerHTML = state.machines.map(m => {
           if (state.editingMachineId === m.id) {
             return `
-              <div style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:8px;background:var(--bg-inset);border:1px solid var(--border-strong);">
+              <div style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:9px;background:var(--bg-inset);border:1px solid var(--border-strong);">
                 <div style="display:flex;gap:8px;">
-                  <input type="text" id="editMName" class="field-input" value="${esc(m.name)}" placeholder="电脑名称" />
-                  <input type="text" id="editMAddr" class="field-input mono" value="${esc(m.ip)}:${m.port || DEFAULT_PORT}" placeholder="IP:端口" />
+                  <input type="text" id="editMName" class="field-input" value="${esc(m.name)}" />
+                  <input type="text" id="editMAddr" class="field-input mono" value="${esc(m.ip)}:${m.port || DEFAULT_PORT}" />
                 </div>
                 <div style="display:flex;justify-content:flex-end;gap:8px;">
-                  <button type="button" data-cancel-edit-machine="1" class="mini-btn">取消</button>
-                  <button type="button" data-save-edit-machine="${esc(m.id)}" class="mini-btn accent">保存修改</button>
+                  <button type="button" data-cancel-edit-machine="1" class="mini-btn">${esc(t('cancel'))}</button>
+                  <button type="button" data-save-edit-machine="${esc(m.id)}" class="mini-btn accent">${esc(t('saveEdit'))}</button>
                 </div>
               </div>
             `;
           }
           return `
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:8px;background:var(--bg-inset);border:1px solid var(--border-soft);">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:9px;background:var(--bg-inset);border:1px solid var(--border-soft);">
               <div style="min-width:0;">
                 <div style="font-weight:700;">${m.online ? '● ' : '○ '}${esc(m.name)}</div>
                 <div class="mono" style="font-size:11px;color:var(--text-dim);">${esc(m.ip)}:${m.port || DEFAULT_PORT}</div>
               </div>
               <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-                <button type="button" data-edit-machine="${esc(m.id)}" class="mini-btn accent">编辑</button>
-                <button type="button" data-del-machine="${esc(m.id)}" class="mini-btn" style="color:var(--danger);">移除</button>
+                <button type="button" data-edit-machine="${esc(m.id)}" class="mini-btn accent">${esc(t('edit'))}</button>
+                <button type="button" data-del-machine="${esc(m.id)}" class="mini-btn" style="color:var(--danger);">${esc(t('remove'))}</button>
               </div>
             </div>
           `;
@@ -2110,14 +2941,13 @@
         const raw = (document.getElementById('inputMachineAddr').value || '').trim();
         const customName = (document.getElementById('inputMachineName').value || '').trim();
         const m = raw.match(/(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{2,5}))?/);
-        if (!m) { showToast('请输入正确的 IP 地址，如 192.168.1.50', 'warn'); return; }
+        if (!m) { showToast('IP格式不对', 'warn'); return; }
         const ip = m[1];
         const port = Number(m[2]) || DEFAULT_PORT;
         let existing = state.machines.find(x => x.ip === ip && Number(x.port) === port);
         if (existing) {
           if (customName) existing.name = customName;
           connectMachine(existing);
-          showToast(`已更新并重连 ${existing.name}`, 'accent');
         } else {
           const item = {
             id: `m_${ip.replace(/\./g, '_')}_${port}`,
@@ -2127,7 +2957,6 @@
           };
           state.machines.push(item);
           connectMachine(item);
-          showToast(`已添加 ${item.name}，正在连接...`, 'accent');
         }
         document.getElementById('inputMachineAddr').value = '';
         document.getElementById('inputMachineName').value = '';
@@ -2138,12 +2967,12 @@
 
       // ===== 卡片编辑弹窗 =====
       function openChannelModal(btnId) {
-        if (state.editLocked) { showToast('已开启排版锁定，请先在设置里解除', 'warn'); return; }
+        if (state.editLocked) { showToast(t('lockLayout'), 'warn'); return; }
         const btn = getButton(btnId);
         if (!btn) return;
         state.editingChannelId = btnId;
         const idx = state.buttons.indexOf(btn);
-        document.getElementById('channelModalTitle').textContent = `编辑 ${pad2(idx + 1)} 号`;
+        document.getElementById('channelModalTitle').textContent = `${t('edit')} #${pad2(idx + 1)}`;
         document.getElementById('inputChannelName').value = btn.name || '';
         renderChannelBindingList(btn);
         document.getElementById('channelModal').classList.remove('hidden');
@@ -2152,28 +2981,28 @@
       function renderChannelBindingList(btn) {
         const box = document.getElementById('channelBindingList');
         if (!btn.bindings.length) {
-          box.innerHTML = `<div style="text-align:center;color:var(--text-dim);padding:12px;">暂无绑定文件（可直接从左侧文件列表拖入）</div>`;
+          box.innerHTML = `<div style="text-align:center;color:var(--text-dim);padding:12px;">${esc(t('noBoundYet'))}</div>`;
           return;
         }
         box.innerHTML = btn.bindings.map((b, i) => {
           const m = getMachine(b.machineId);
           return `
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-radius:8px;background:var(--bg-inset);border:1px solid var(--border-soft);">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-radius:9px;background:var(--bg-inset);border:1px solid var(--border-soft);">
               <div style="min-width:0;">
-                <div style="font-weight:700;font-size:12px;">${esc(m ? m.name : '电脑')}</div>
+                <div style="font-weight:700;font-size:12px;">${esc(m ? m.name : 'PC')}</div>
                 <div class="truncate" style="font-size:12px;color:var(--text-dim);">${esc(b.fileName)}</div>
               </div>
-              <button type="button" data-unbind-idx="${i}" class="mini-btn" style="color:var(--danger);">移除</button>
+              <button type="button" data-unbind-idx="${i}" class="mini-btn" style="color:var(--danger);">${esc(t('remove'))}</button>
             </div>
           `;
         }).join('');
       }
 
-      // ===== 文件传输（支持弹窗群发 + 左侧直接拖拽即传） =====
+      // ===== 文件分发（弹窗多机群发 + 左侧直接拖拽即传） =====
       function openTransferModal(preselectMid = null, files = null) {
         const box = document.getElementById('transferTargets');
         if (!state.machines.length) {
-          box.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--text-dim);padding:10px;">还没有添加电脑</div>`;
+          box.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--text-dim);padding:10px;">${esc(t('noAddedYet'))}</div>`;
         } else {
           box.innerHTML = state.machines.map(m => {
             const checked = preselectMid ? m.id === preselectMid : m.online;
@@ -2183,7 +3012,7 @@
                   <input type="checkbox" class="tr-cb" value="${esc(m.id)}" ${checked && m.online ? 'checked' : ''} ${m.online ? '' : 'disabled'} style="accent-color:var(--live);" />
                   <span class="truncate" style="font-weight:700;">${esc(m.name)}</span>
                 </span>
-                <span style="font-size:11px;color:${m.online ? 'var(--live)' : 'var(--text-dim)'};">${m.online ? '在线' : '离线'}</span>
+                <span style="font-size:11px;color:${m.online ? 'var(--live-bright)' : 'var(--text-dim)'};">${m.online ? esc(t('online')) : esc(t('offline'))}</span>
               </label>
             `;
           }).join('');
@@ -2191,15 +3020,15 @@
         if (files && files.length) selectedTransferFiles = Array.from(files);
         updateTransferPickedTip();
         document.getElementById('transferProgressBox').innerHTML = '';
-        document.getElementById('transferStatusTip').textContent = '就绪';
+        document.getElementById('transferStatusTip').textContent = t('readySync');
         document.getElementById('transferModal').classList.remove('hidden');
       }
 
       function updateTransferPickedTip() {
         const el = document.getElementById('transferPickedTip');
-        if (!selectedTransferFiles.length) { el.textContent = '尚未选择文件'; return; }
+        if (!selectedTransferFiles.length) { el.textContent = t('noPickedFiles'); return; }
         const mb = (selectedTransferFiles.reduce((s, f) => s + f.size, 0) / 1048576).toFixed(1);
-        el.textContent = `已选 ${selectedTransferFiles.length} 个文件（共 ${mb} MB）：${selectedTransferFiles.map(f => f.name).join('、')}`;
+        el.textContent = `${selectedTransferFiles.length} (${mb} MB): ${selectedTransferFiles.map(f => f.name).join(', ')}`;
       }
 
       function arrayBufferToBase64(buffer) {
@@ -2216,7 +3045,7 @@
         return new Promise((resolve, reject) => {
           const timer = setTimeout(() => {
             pendingUploadAcks.delete(tid);
-            reject(new Error('响应超时'));
+            reject(new Error('Timeout'));
           }, timeoutMs);
           pendingUploadAcks.set(tid, {
             machineId,
@@ -2226,7 +3055,7 @@
           if (!sendToMachine(machineId, payload)) {
             clearTimeout(timer);
             pendingUploadAcks.delete(tid);
-            reject(new Error('电脑已离线'));
+            reject(new Error('Offline'));
           }
         });
       }
@@ -2236,7 +3065,7 @@
         const sRes = await sendUploadWait(m.id, {
           type: 'upload_start', transfer_id: tid, filename: file.name, size: file.size, subfolder, conflict_mode: conflictMode,
         });
-        if (!sRes.ok) throw new Error(sRes.message || '初始化失败');
+        if (!sRes.ok) throw new Error(sRes.message || 'Init failed');
 
         const chunks = Math.max(1, Math.ceil(file.size / UPLOAD_CHUNK_BYTES));
         for (let i = 0; i < chunks; i++) {
@@ -2246,17 +3075,17 @@
           const cRes = await sendUploadWait(m.id, {
             type: 'upload_chunk', transfer_id: tid, index: i, data: arrayBufferToBase64(buf),
           });
-          if (!cRes.ok) throw new Error(cRes.message || '传输中断');
+          if (!cRes.ok) throw new Error(cRes.message || 'Chunk failed');
           onPct(file.size > 0 ? Math.min(100, Math.round((end / file.size) * 100)) : 100);
         }
 
         const fRes = await sendUploadWait(m.id, { type: 'upload_finish', transfer_id: tid });
-        if (!fRes.ok) throw new Error(fRes.message || '保存失败');
+        if (!fRes.ok) throw new Error(fRes.message || 'Finish failed');
         onPct(100);
       }
 
       async function directDropUpload(m, files, subfolder) {
-        if (transferBusy) { showToast('当前正在发送文件，请稍候', 'warn'); return; }
+        if (transferBusy) { showToast('Uploading...', 'warn'); return; }
         const fileList = Array.from(files || []);
         if (!fileList.length) return;
 
@@ -2265,7 +3094,7 @@
         const dock = document.getElementById('quickUploadDock');
         const title = document.getElementById('quickUploadTitle');
         const list = document.getElementById('quickUploadList');
-        title.textContent = `发送到 ${m.name}${subfolder ? ' / ' + subfolder : ''}`;
+        title.textContent = `${m.name}${subfolder ? ' / ' + subfolder : ''}`;
         list.innerHTML = '';
         dock.classList.remove('hidden');
 
@@ -2279,7 +3108,7 @@
                 <span class="truncate">${esc(file.name)}</span>
                 <span id="${rid}_t" class="mono" style="color:var(--accent);flex-shrink:0;">0%</span>
               </div>
-              <div class="progress-track" style="width:100%;max-width:none;height:5px;"><div id="${rid}_b" class="progress-fill" style="width:0%;"></div></div>
+              <div class="progress-track" style="width:100%;max-width:none;height:4px;"><div id="${rid}_b" class="progress-fill" style="width:0%;"></div></div>
             </div>
           `);
           const tEl = document.getElementById(`${rid}_t`);
@@ -2290,26 +3119,24 @@
               if (bEl) bEl.style.width = `${p}%`;
             });
             okCnt += 1;
-            if (tEl) { tEl.textContent = '✓ 已送达'; tEl.style.color = 'var(--live)'; }
-            if (bEl) bEl.style.background = 'var(--live)';
+            if (tEl) { tEl.textContent = '✓'; tEl.style.color = 'var(--live-bright)'; }
           } catch (err) {
             failCnt += 1;
-            if (tEl) { tEl.textContent = `✕ ${err.message || '失败'}`; tEl.style.color = 'var(--danger)'; }
+            if (tEl) { tEl.textContent = `✕ ${err.message || ''}`; tEl.style.color = 'var(--danger)'; }
             if (bEl) bEl.style.background = 'var(--danger)';
           }
         }
 
         transferBusy = false;
         sendToMachine(m.id, { type: 'list_files' });
-        title.textContent = failCnt === 0 ? `已送达 ${m.name}（${okCnt} 个）` : `发送完成：${okCnt} 成功 / ${failCnt} 失败`;
+        title.textContent = failCnt === 0 ? `${m.name} ✓ (${okCnt})` : `${okCnt} OK / ${failCnt} Fail`;
         quickUploadHideTimer = setTimeout(() => dock.classList.add('hidden'), 3500);
       }
 
       async function startTransferBatch() {
         if (transferBusy) return;
         const mIds = Array.from(document.querySelectorAll('.tr-cb:checked')).map(el => el.value);
-        if (!mIds.length) { showToast('请先选择接收电脑', 'warn'); return; }
-        if (!selectedTransferFiles.length) { showToast('请先选择要发送的文件', 'warn'); return; }
+        if (!mIds.length || !selectedTransferFiles.length) return;
 
         const subfolder = (document.getElementById('transferSubfolder').value || '').trim();
         const conflict = document.getElementById('transferConflict').value || 'rename';
@@ -2323,7 +3150,7 @@
 
         let okCnt = 0;
         let failCnt = 0;
-        tip.textContent = '正在发送...';
+        tip.textContent = '...';
 
         await Promise.all(mIds.map(async (mid) => {
           const m = getMachine(mid);
@@ -2334,7 +3161,7 @@
               <div style="background:var(--bg-inset);border:1px solid var(--border-soft);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:5px;">
                 <div style="display:flex;justify-content:space-between;font-size:12px;">
                   <span class="truncate">${esc(m.name)} ← ${esc(file.name)}</span>
-                  <span id="${rid}_t" class="mono" style="color:var(--accent);flex-shrink:0;">等待</span>
+                  <span id="${rid}_t" class="mono" style="color:var(--accent);flex-shrink:0;">0%</span>
                 </div>
                 <div class="progress-track" style="width:100%;max-width:none;"><div id="${rid}_b" class="progress-fill" style="width:0%;"></div></div>
               </div>
@@ -2347,10 +3174,10 @@
                 if (bEl) bEl.style.width = `${p}%`;
               });
               okCnt += 1;
-              if (tEl) { tEl.textContent = '✓ 已送达'; tEl.style.color = 'var(--live)'; }
+              if (tEl) { tEl.textContent = '✓'; tEl.style.color = 'var(--live-bright)'; }
             } catch (err) {
               failCnt += 1;
-              if (tEl) { tEl.textContent = `✕ ${err.message || '失败'}`; tEl.style.color = 'var(--danger)'; }
+              if (tEl) { tEl.textContent = `✕ ${err.message || ''}`; tEl.style.color = 'var(--danger)'; }
               if (bEl) bEl.style.background = 'var(--danger)';
             }
           }
@@ -2359,8 +3186,7 @@
 
         transferBusy = false;
         btn.disabled = false;
-        tip.textContent = failCnt === 0 ? `全部送达（${okCnt} 个）` : `成功 ${okCnt} / 失败 ${failCnt}`;
-        showToast(failCnt === 0 ? `已成功发送 ${okCnt} 个文件` : `发送完成：${okCnt} 成功，${failCnt} 失败`, failCnt === 0 ? 'live' : 'warn');
+        tip.textContent = failCnt === 0 ? `✓ ${okCnt}` : `${okCnt} OK / ${failCnt} Fail`;
       }
 
       // ===== 全局事件绑定 =====
@@ -2375,7 +3201,7 @@
 
         const closeId = ev.target.closest('[data-close-modal]')?.getAttribute('data-close-modal');
         if (closeId) {
-          if (closeId === 'transferModal' && transferBusy) { showToast('正在发送文件，请稍等', 'warn'); return; }
+          if (closeId === 'transferModal' && transferBusy) return;
           document.getElementById(closeId).classList.add('hidden');
           return;
         }
@@ -2400,7 +3226,7 @@
             const newName = (document.getElementById('editMName')?.value || '').trim();
             const newAddr = (document.getElementById('editMAddr')?.value || '').trim();
             const m = newAddr.match(/(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{2,5}))?/);
-            if (!m) { showToast('IP 地址格式不对', 'warn'); return; }
+            if (!m) return;
             const ipChanged = target.ip !== m[1] || Number(target.port || DEFAULT_PORT) !== (Number(m[2]) || DEFAULT_PORT);
             target.name = newName || m[1];
             target.ip = m[1];
@@ -2415,7 +3241,6 @@
             saveConfig();
             renderMachineManageList();
             renderAll();
-            showToast(`已保存「${target.name}」`, 'live');
           }
           return;
         }
@@ -2442,6 +3267,7 @@
 
       document.getElementById('btnCloseQuickUpload').addEventListener('click', () => document.getElementById('quickUploadDock').classList.add('hidden'));
       document.getElementById('onlineBadgeBtn').addEventListener('click', openMachineModal);
+      document.getElementById('btnAddMachineTop').addEventListener('click', openMachineModal);
       document.getElementById('btnOpenTransfer').addEventListener('click', () => openTransferModal());
       document.getElementById('btnBackupTop').addEventListener('click', () => document.getElementById('backupModal').classList.remove('hidden'));
       document.getElementById('btnShowMode').addEventListener('click', () => { state.showMode = !state.showMode; renderAll(); });
@@ -2450,6 +3276,9 @@
 
       document.querySelectorAll('[data-theme]').forEach(b => b.addEventListener('click', () => {
         state.theme = b.getAttribute('data-theme'); saveConfig(); renderAll();
+      }));
+      document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => {
+        state.lang = b.getAttribute('data-lang'); saveConfig(); renderAll();
       }));
       document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
         state.view = b.getAttribute('data-view'); saveConfig(); renderAll();
@@ -2504,7 +3333,7 @@
         document.getElementById('channelModal').classList.add('hidden');
       });
       document.getElementById('btnDeleteChannel').addEventListener('click', () => {
-        if (state.buttons.length <= 1) { showToast('至少保留 1 个', 'warn'); return; }
+        if (state.buttons.length <= 1) return;
         state.buttons = state.buttons.filter(b => b.id !== state.editingChannelId);
         if (state.activeTarget.buttonId === state.editingChannelId) state.activeTarget = { mode: 'none' };
         saveConfig();
@@ -2530,9 +3359,9 @@
         const blob = new Blob([JSON.stringify(exportConfigPayload(), null, 2)], { type: 'application/json' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = `播控台备份_${new Date().toISOString().slice(0, 10)}.json`;
+        a.download = `StarOrbit_Backup_${new Date().toISOString().slice(0, 10)}.json`;
         a.click();
-        showToast('备份文件已导出', 'live');
+        showToast(t('exportBackup'), 'live');
       });
       document.getElementById('btnImportBackup').addEventListener('click', () => document.getElementById('importBackupInput').click());
       document.getElementById('importBackupInput').addEventListener('change', (e) => {
@@ -2546,8 +3375,8 @@
             state.machines.forEach(connectMachine);
             document.getElementById('backupModal').classList.add('hidden');
             renderAll();
-            showToast('配置已恢复并正在连接电脑', 'live');
-          } catch (_) { showToast('备份文件格式不对', 'danger'); }
+            showToast(t('importBackup'), 'live');
+          } catch (_) { showToast('Invalid JSON', 'danger'); }
         };
         r.readAsText(f, 'utf-8');
       });
@@ -2563,10 +3392,9 @@
       });
 
       stageEl.addEventListener('click', (e) => {
-        if (e.target.closest('#btnAddMachineSide')) { openMachineModal(); return; }
         if (e.target.closest('#btnRefreshFiles')) {
           state.machines.forEach(m => sendToMachine(m.id, { type: 'list_files' }));
-          showToast('已刷新各电脑文件列表', 'accent');
+          showToast(t('refresh'), 'accent');
           return;
         }
         if (e.target.closest('#btnAddNewChannel')) {
@@ -2664,7 +3492,7 @@
 
         if (btnCard && draggingFilePayload) {
           e.preventDefault();
-          if (state.editLocked) { showToast('已开启排版锁定，无法修改绑定', 'warn'); return; }
+          if (state.editLocked) { showToast(t('lockLayout'), 'warn'); return; }
           const btn = getButton(btnCard.getAttribute('data-drop-btn'));
           if (btn) {
             const f = draggingFilePayload;
@@ -2678,25 +3506,22 @@
             const dupIdx = btn.bindings.findIndex(b => b.machineId === f.machineId && b.path === f.path);
             if (dupIdx >= 0) {
               btn.bindings[dupIdx] = newItem;
-              showToast(`「${f.fileName}」已在该按钮中`, 'accent');
             } else {
               btn.bindings.push(newItem);
-              showToast(`已添加「${f.fileName}」（当前共 ${btn.bindings.length} 个文件）`, 'live');
             }
-            if (!btn.name) btn.name = f.fileName.replace(/\.[^.]+$/, '').slice(0, 14);
+            if (!btn.name) btn.name = f.fileName.replace(/\.[^.]+$/, '').slice(0, 16);
             saveConfig(); renderAll();
           }
           draggingFilePayload = null;
           return;
         }
 
-        // 本地文件直接拖到左侧电脑或子文件夹 -> 不弹窗，直接发送！
         if (dropTarget && e.dataTransfer?.files?.length) {
           e.preventDefault();
           const mid = dropTarget.getAttribute('data-drop-machine');
           const subfolder = dropTarget.getAttribute('data-drop-subfolder') || '';
           const m = getMachine(mid);
-          if (!m || !m.online) { showToast('该电脑当前离线，无法传文件', 'danger'); return; }
+          if (!m || !m.online) { showToast(t('offline'), 'danger'); return; }
           directDropUpload(m, e.dataTransfer.files, subfolder);
         }
       });
