@@ -1932,10 +1932,9 @@ def run_macos_menubar_app(hub: ListenerHub) -> bool:
     menu.setDelegate_(delegate)
     status_item.setMenu_(menu)
 
-    # Keep strong references on app object so GC does not collect status_item/delegate
-    app._showagent_status_item = status_item
-    app._showagent_menu = menu
-    app._showagent_delegate = delegate
+    # Keep strong references in module global so GC does not collect status_item/delegate
+    global _MAC_MENUBAR_REFS
+    _MAC_MENUBAR_REFS = [status_item, menu, delegate]
 
     app.run()
     return True
