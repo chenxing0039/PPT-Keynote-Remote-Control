@@ -84,7 +84,7 @@ jobs:
 
   build-timer-mac-arm64:
     name: Build macOS Apple Silicon slice (M芯片)
-    runs-on: macos-latest
+    runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
