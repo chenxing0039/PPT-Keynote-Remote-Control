@@ -171,14 +171,16 @@
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-variant-numeric: tabular-nums; }
     .truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-    /* ===== 克制、高级的座舱微动态 ===== */
-    @keyframes wingBreath {
-      0%, 100% { opacity: 0.72; filter: drop-shadow(0 0 5px var(--wing-left)); }
-      50% { opacity: 1; filter: drop-shadow(0 0 11px var(--wing-left)); }
+    /* ===== 座舱微动态：待命沉稳，全屏放映时顶部双光翼流动点亮 ===== */
+    @keyframes headlightSweep {
+      0% { stroke-dashoffset: 380; opacity: 0.2; }
+      25% { opacity: 1; }
+      75% { opacity: 1; }
+      100% { stroke-dashoffset: -380; opacity: 0.2; }
     }
-    @keyframes wingBreathRight {
-      0%, 100% { opacity: 0.72; filter: drop-shadow(0 0 5px var(--wing-right)); }
-      50% { opacity: 1; filter: drop-shadow(0 0 11px var(--wing-right)); }
+    @keyframes liveWingPulse {
+      0%, 100% { opacity: 0.78; filter: drop-shadow(0 0 6px var(--live-bright)); }
+      50% { opacity: 1; filter: drop-shadow(0 0 15px var(--live-bright)); }
     }
     @keyframes liveAura {
       0%, 100% { box-shadow: 0 0 18px rgba(16, 185, 129, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.14); }
@@ -193,8 +195,19 @@
       50% { opacity: 0.42; }
     }
     .live-pulse { animation: pulseDot 2s ease-in-out infinite; }
-    .wing-glow-l { animation: wingBreath 4.8s ease-in-out infinite; }
-    .wing-glow-r { animation: wingBreathRight 4.8s ease-in-out infinite 0.8s; }
+    .wing-base-l { opacity: 0.55; transition: opacity 0.35s ease, filter 0.35s ease; }
+    .wing-base-r { opacity: 0.55; transition: opacity 0.35s ease, filter 0.35s ease; }
+    .wing-beam-l, .wing-beam-r { opacity: 0; transition: opacity 0.35s ease; }
+    .cockpit-meter.is-live .wing-base-l,
+    .cockpit-meter.is-live .wing-base-r {
+      animation: liveWingPulse 2.8s ease-in-out infinite;
+    }
+    .cockpit-meter.is-live .wing-beam-l,
+    .cockpit-meter.is-live .wing-beam-r {
+      stroke-dasharray: 95 285;
+      animation: headlightSweep 2.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+      filter: drop-shadow(0 0 9px var(--live-bright));
+    }
 
     /* ===== 顶栏：左侧星轨 Logo + 品牌名 | 在线机器 + 添加电脑 | 右侧工具 ===== */
     .topbar {
@@ -2615,7 +2628,7 @@
                 const m = getMachine(b.machineId);
                 const desync = (b.currentPage || 1) !== refPage;
                 const focused = state.pageControlTargetIndex === i;
-                return `<button type="button" class="sync-mini-pill mono ${focused ? 'focused' : ''} ${desync ? 'desync' : ''}" data-focus-binding="${i}">${esc(m ? m.name : 'PC')} ${b.currentPage || 1}</button>`;
+                return `<button type="button" class="sync-mini-pill mono ${focused ? 'focused' : ''} ${desync ? 'desync' : ''}" data-focus-binding="${i}">${esc(m ? m.name : 'PC')} ${b.currentPage || 1}/${b.pages > 0 ? b.pages : '--'}</button>`;
               }).join('')}
             </div>
           `;
@@ -2631,25 +2644,30 @@
           `;
         }
 
+        const wingColorL = anyPlaying ? 'var(--live-bright)' : 'var(--wing-left)';
+        const wingColorR = anyPlaying ? 'var(--live-bright)' : 'var(--wing-right)';
+
         return `
           <section class="cockpit-meter ${anyPlaying ? 'is-live' : ''}">
             <svg class="cockpit-wings-svg" viewBox="0 0 1000 120" preserveAspectRatio="none">
               <defs>
                 <linearGradient id="wingGradL" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stop-color="var(--wing-left)" stop-opacity="0.08"/>
-                  <stop offset="65%" stop-color="var(--wing-left)" stop-opacity="0.92"/>
-                  <stop offset="100%" stop-color="var(--wing-left)" stop-opacity="0.15"/>
+                  <stop offset="0%" stop-color="${wingColorL}" stop-opacity="0.1"/>
+                  <stop offset="65%" stop-color="${wingColorL}" stop-opacity="0.92"/>
+                  <stop offset="100%" stop-color="${wingColorL}" stop-opacity="0.18"/>
                 </linearGradient>
                 <linearGradient id="wingGradR" x1="100%" y1="0%" x2="0%" y2="0%">
-                  <stop offset="0%" stop-color="var(--wing-right)" stop-opacity="0.08"/>
-                  <stop offset="65%" stop-color="var(--wing-right)" stop-opacity="0.92"/>
-                  <stop offset="100%" stop-color="var(--wing-right)" stop-opacity="0.15"/>
+                  <stop offset="0%" stop-color="${wingColorR}" stop-opacity="0.1"/>
+                  <stop offset="65%" stop-color="${wingColorR}" stop-opacity="0.92"/>
+                  <stop offset="100%" stop-color="${wingColorR}" stop-opacity="0.18"/>
                 </linearGradient>
               </defs>
-              <path class="wing-glow-l" d="M 10 34 Q 160 8 275 22 L 325 94" fill="none" stroke="url(#wingGradL)" stroke-width="2.5"/>
-              <path d="M 28 102 L 315 102" fill="none" stroke="var(--wing-left)" stroke-opacity="0.22" stroke-width="1"/>
-              <path class="wing-glow-r" d="M 990 34 Q 840 8 725 22 L 675 94" fill="none" stroke="url(#wingGradR)" stroke-width="2.5"/>
-              <path d="M 972 102 L 685 102" fill="none" stroke="var(--wing-right)" stroke-opacity="0.22" stroke-width="1"/>
+              <path class="wing-base-l" d="M 10 34 Q 160 8 275 22 L 325 94" fill="none" stroke="url(#wingGradL)" stroke-width="2.5"/>
+              <path class="wing-beam-l" d="M 10 34 Q 160 8 275 22 L 325 94" fill="none" stroke="#6ee7b7" stroke-width="3.6" stroke-linecap="round"/>
+              <path d="M 28 102 L 315 102" fill="none" stroke="${wingColorL}" stroke-opacity="${anyPlaying ? '0.45' : '0.2'}" stroke-width="1"/>
+              <path class="wing-base-r" d="M 990 34 Q 840 8 725 22 L 675 94" fill="none" stroke="url(#wingGradR)" stroke-width="2.5"/>
+              <path class="wing-beam-r" d="M 990 34 Q 840 8 725 22 L 675 94" fill="none" stroke="#6ee7b7" stroke-width="3.6" stroke-linecap="round"/>
+              <path d="M 972 102 L 685 102" fill="none" stroke="${wingColorR}" stroke-opacity="${anyPlaying ? '0.45' : '0.2'}" stroke-width="1"/>
             </svg>
 
             <div class="cockpit-left">
@@ -2701,14 +2719,14 @@
               const grad = SLIDE_GRADIENTS[idx % SLIDE_GRADIENTS.length];
               const bgStyle = first.thumbnail ? `background-image:url('${first.thumbnail}');` : `background:${grad};`;
               const ext = fileExtBadge(first.fileName);
-              const pageTag = first.pages > 0 ? `${ext} · ${first.pages}${t('pagesUnit')}` : ext;
+              const pageRatio = `${first.currentPage || 1} / ${first.pages > 0 ? first.pages : '--'}`;
               return `
                 <div class="thumb-stage" style="${bgStyle}">
                   <div class="thumb-overlay"></div>
                   ${first.thumbnail ? '' : `<div class="thumb-placeholder-lines"><div class="ph-l1"></div><div class="ph-l2"></div></div>`}
                   <div class="thumb-meta-row">
-                    <span class="thumb-pill mono">${live ? `${first.currentPage || 1}/${first.pages || '--'}` : ''}</span>
-                    <span class="thumb-pill mono">${pageTag}</span>
+                    <span class="thumb-pill mono" style="${first.isPlaying ? 'color:var(--live-bright);border-color:rgba(16,185,129,0.65);' : ''}">${pageRatio}</span>
+                    <span class="thumb-pill mono">${ext}</span>
                   </div>
                 </div>
                 <div class="card-fname fs-${state.font} truncate" title="${esc(first.fileName)}">${esc(first.fileName)}</div>
@@ -2719,15 +2737,15 @@
                 const grad = SLIDE_GRADIENTS[(idx * 2 + bi) % SLIDE_GRADIENTS.length];
                 const bgStyle = b.thumbnail ? `background-image:url('${b.thumbnail}');` : `background:${grad};`;
                 const ext = fileExtBadge(b.fileName);
-                const pageTag = b.pages > 0 ? `${ext} · ${b.pages}${t('pagesUnit')}` : ext;
+                const pageRatio = `${b.currentPage || 1} / ${b.pages > 0 ? b.pages : '--'}`;
                 return `
                   <div class="thumb-cell">
                     <div class="thumb-stage" style="${bgStyle}">
                       <div class="thumb-overlay"></div>
                       ${b.thumbnail ? '' : `<div class="thumb-placeholder-lines"><div class="ph-l1"></div><div class="ph-l2"></div></div>`}
                       <div class="thumb-meta-row">
-                        <span class="thumb-pill mono">${b.isPlaying ? `${b.currentPage || 1}/${b.pages || '--'}` : ''}</span>
-                        <span class="thumb-pill mono">${pageTag}</span>
+                        <span class="thumb-pill mono" style="${b.isPlaying ? 'color:var(--live-bright);border-color:rgba(16,185,129,0.65);' : ''}">${pageRatio}</span>
+                        <span class="thumb-pill mono">${ext}</span>
                       </div>
                     </div>
                     <div class="card-fname fs-${state.font} truncate" title="${esc(b.fileName)}">${esc(b.fileName)}</div>
