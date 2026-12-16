@@ -1034,35 +1034,86 @@ class MacPresentationController:
             if p and p.exists() and not self._is_powerpoint_pres_open(p.name):
                 subprocess.run(["open", "-a", "Microsoft PowerPoint", str(p.resolve())], capture_output=True, text=True)
                 self._wait_for_powerpoint_pres(p.name, timeout=10.0)
-            if esc_name:
-                esc_stem = self._escape_applescript_str(p.stem) if p else ""
-                p_clause = f'name is "{esc_name}" or name is "{esc_stem}"' if (esc_stem and esc_stem != esc_name) else f'name is "{esc_name}"'
-                script = "\n".join([
-                    'tell application "Microsoft PowerPoint"',
-                    "    activate",
+            esc_stem = self._escape_applescript_str(p.stem) if p else ""
+            p_clause = (
+                f'name is "{esc_name}" or name is "{esc_stem}"'
+                if (esc_stem and esc_stem != esc_name)
+                else f'name is "{esc_name}"'
+            ) if esc_name else ""
+
+            # 1) 激活目标演示文稿并设为演讲者放映类型，再优先用 macOS PowerPoint 原生演讲者视图快捷键 Option+Return 启动
+            prep_lines = [
+                'tell application "Microsoft PowerPoint"',
+                "    activate",
+            ]
+            if p_clause:
+                prep_lines += [
                     "    try",
                     f"        set targetPres to (first presentation whose {p_clause})",
-                    "        run slide show slide show settings of targetPres",
-                    "    on error",
+                    "        try",
+                    "            set show type of slide show settings of targetPres to slide show type speaker",
+                    "        end try",
+                    "        try",
+                    "            set index of document window 1 of targetPres to 1",
+                    "        end try",
+                    "    end try",
+                ]
+            else:
+                prep_lines += [
+                    "    try",
                     "        if (count of presentations) > 0 then",
-                    "            run slide show slide show settings of active presentation",
+                    "            set show type of slide show settings of active presentation to slide show type speaker",
                     "        end if",
                     "    end try",
-                    "end tell",
-                ])
-            else:
-                script = "\n".join([
-                    'tell application "Microsoft PowerPoint"',
-                    "    activate",
-                    "    if (count of presentations) > 0 then",
-                    "        run slide show slide show settings of active presentation",
-                    "    end if",
-                    "end tell",
-                ])
-            ok, err = self._run_applescript(script)
-            if not ok:
-                return {"type": "ack", "ok": False, "action": action, "message": f"PowerPoint 放映失败: {err}"}
-            time.sleep(0.25)
+                ]
+            prep_lines.append("end tell")
+            self._run_applescript("\n".join(prep_lines))
+            time.sleep(0.12)
+
+            # 2) 发送 Option+Return（key code 36 using option down）直接进入演讲者视图
+            pv_script = "\n".join([
+                'tell application "System Events"',
+                '    tell process "Microsoft PowerPoint"',
+                "        key code 36 using option down",
+                "    end tell",
+                "end tell",
+            ])
+            self._run_applescript(pv_script)
+            time.sleep(0.35)
+
+            # 3) 校验是否已成功进入放映态；若系统未授予辅助功能权限导致快捷键未生效，则自动兜底走原生 run slide show
+            ok_chk, cnt_out = self._run_applescript(
+                'tell application "Microsoft PowerPoint" to return (count of slide show windows)'
+            )
+            in_show = ok_chk and cnt_out.strip().isdigit() and int(cnt_out.strip()) > 0
+            if not in_show:
+                if p_clause:
+                    fallback_script = "\n".join([
+                        'tell application "Microsoft PowerPoint"',
+                        "    activate",
+                        "    try",
+                        f"        set targetPres to (first presentation whose {p_clause})",
+                        "        run slide show slide show settings of targetPres",
+                        "    on error",
+                        "        if (count of presentations) > 0 then",
+                        "            run slide show slide show settings of active presentation",
+                        "        end if",
+                        "    end try",
+                        "end tell",
+                    ])
+                else:
+                    fallback_script = "\n".join([
+                        'tell application "Microsoft PowerPoint"',
+                        "    activate",
+                        "    if (count of presentations) > 0 then",
+                        "        run slide show slide show settings of active presentation",
+                        "    end if",
+                        "end tell",
+                    ])
+                ok, err = self._run_applescript(fallback_script)
+                if not ok:
+                    return {"type": "ack", "ok": False, "action": action, "message": f"PowerPoint 放映失败: {err}"}
+                time.sleep(0.25)
             return self._build_powerpoint_telemetry(resolved_path, "playing")
 
         if action in ("stop_play", "exit"):
