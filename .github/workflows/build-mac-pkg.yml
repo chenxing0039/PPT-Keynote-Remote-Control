@@ -156,20 +156,25 @@ jobs:
             exit 1
           fi
 
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Install build dependencies
+      - name: Install python.org Python 3.11.9 (macOS 10.9+ compatible)
         run: |
-          python3 -m pip install --upgrade pip
-          python3 -m pip install websockets pyinstaller pyobjc-framework-Cocoa
+          curl -fSL -o /tmp/python-3.11.9-macos11.pkg https://www.python.org/ftp/python/3.11.9/python-3.11.9-macos11.pkg
+          sudo installer -pkg /tmp/python-3.11.9-macos11.pkg -target /
+          /Library/Frameworks/Python.framework/Versions/3.11/bin/python3 --version
+          /Library/Frameworks/Python.framework/Versions/3.11/bin/python3 -m venv .venv_intel
+          echo "VENV_PY=$PWD/.venv_intel/bin/python3" >> "$GITHUB_ENV"
+
+      - name: Install build dependencies (10.13 compatible)
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "10.13"
+        run: |
+          "$VENV_PY" -m pip install --upgrade pip
+          "$VENV_PY" -m pip install websockets pyinstaller pyobjc-framework-Cocoa
 
       - name: Optional toggle PREFER_KEYCODE_JUMP
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.prefer_keycode_jump == 'true' }}
         run: |
-          python3 -c '
+          "$VENV_PY" -c '
           from pathlib import Path
           p = Path("vicreo_style_listener_mac.py")
           txt = p.read_text(encoding="utf-8")
@@ -178,10 +183,12 @@ jobs:
           print("已启用 PREFER_KEYCODE_JUMP = True")
           '
 
-      - name: Compile ShowAgentMac binary with PyInstaller
+      - name: Compile ShowAgentMac binary with PyInstaller (macOS 10.13+)
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "10.13"
         run: |
-          python3 -m py_compile vicreo_style_listener_mac.py
-          pyinstaller \
+          "$VENV_PY" -m py_compile vicreo_style_listener_mac.py
+          .venv_intel/bin/pyinstaller \
             --noconfirm \
             --clean \
             --onefile \
@@ -193,10 +200,22 @@ jobs:
             --hidden-import objc \
             vicreo_style_listener_mac.py
           file dist/ShowAgentMac
+          echo "=== 检查可执行文件与关键库最低 macOS 版本 (minos / version) ==="
+          otool -l dist/ShowAgentMac | grep -E "LC_VERSION_MIN_MACOSX|LC_BUILD_VERSION|minos|version" | head -10
+          otool -l /Library/Frameworks/Python.framework/Versions/3.11/Python | grep -E "LC_VERSION_MIN_MACOSX|LC_BUILD_VERSION|minos|version" | head -10
+          "$VENV_PY" -c '
+          import objc, subprocess
+          print("objc._objc:", objc._objc.__file__)
+          out = subprocess.check_output(["otool", "-l", objc._objc.__file__], text=True)
+          for line in out.splitlines():
+              if any(k in line for k in ("LC_VERSION_MIN_MACOSX", "LC_BUILD_VERSION", "minos", "version")):
+                  print(" ", line.strip())
+          '
 
       - name: Assemble ShowAgentMac.app and ShowAgentMac-x86_64.pkg
         env:
           APP_VERSION: ${{ inputs.app_version || '2.0.0' }}
+          MIN_MACOS_VERSION: "10.13"
         run: |
           chmod +x packaging/build_pkg.sh
           ./packaging/build_pkg.sh

@@ -1909,17 +1909,22 @@ def run_macos_menubar_app(hub: ListenerHub) -> bool:
     status_item = status_bar.statusItemWithLength_(NSVariableStatusItemLength)
     button = status_item.button()
     if button is not None:
-        icon = NSImage.imageWithSystemSymbolName_accessibilityDescription_(
-            "play.rectangle.fill", "ShowAgentMac"
-        )
-        if icon is None:
-            icon = NSImage.imageWithSystemSymbolName_accessibilityDescription_("display", "ShowAgentMac")
+        icon = None
+        if hasattr(NSImage, "imageWithSystemSymbolName_accessibilityDescription_"):
+            try:
+                icon = NSImage.imageWithSystemSymbolName_accessibilityDescription_(
+                    "play.rectangle.fill", "ShowAgentMac"
+                )
+                if icon is None:
+                    icon = NSImage.imageWithSystemSymbolName_accessibilityDescription_("display", "ShowAgentMac")
+            except Exception:
+                icon = None
         if icon is not None:
             icon.setTemplate_(True)
             button.setImage_(icon)
             button.setTitle_("")
         else:
-            button.setTitle_("ShowAgent")
+            button.setTitle_("▶ PPT")
         button.setToolTip_("ShowAgentMac · PPT / Keynote 远程播控")
 
     menu = NSMenu.alloc().init()

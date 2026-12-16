@@ -9,6 +9,11 @@ APP_NAME="ShowAgentMac"
 BUNDLE_ID="com.pptcontrol.showagentmac"
 APP_VERSION="${APP_VERSION:-2.0.0}"
 ARCH_LABEL="$(uname -m)"
+if [[ "$ARCH_LABEL" == "x86_64" ]]; then
+  MIN_MACOS_VERSION="${MIN_MACOS_VERSION:-10.13}"
+else
+  MIN_MACOS_VERSION="${MIN_MACOS_VERSION:-11.0}"
+fi
 DIST_DIR="$ROOT_DIR/dist"
 BUILD_STAGE="$ROOT_DIR/build/pkg_stage"
 APP_BUNDLE="$BUILD_STAGE/${APP_NAME}.app"
@@ -66,7 +71,7 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<PLIST_EOF
   <key>CFBundleVersion</key>
   <string>${APP_VERSION}</string>
   <key>LSMinimumSystemVersion</key>
-  <string>12.0</string>
+  <string>${MIN_MACOS_VERSION}</string>
   <key>LSUIElement</key>
   <true/>
   <key>NSHighResolutionCapable</key>
