@@ -433,19 +433,49 @@ class MacPresentationController:
             return "front document"
         p = Path(file_path)
         esc_name = self._escape_applescript_str(p.name)
+        esc_stem = self._escape_applescript_str(p.stem)
+        if esc_stem and esc_stem != esc_name:
+            return f'(first document whose name is "{esc_name}" or name is "{esc_stem}")'
         return f'(first document whose name is "{esc_name}")'
 
+    def _is_keynote_doc_open(self, file_name: str = "") -> bool:
+        if not file_name:
+            return False
+        p = Path(file_name)
+        esc_name = self._escape_applescript_str(p.name)
+        esc_stem = self._escape_applescript_str(p.stem)
+        clause = f'name is "{esc_name}" or name is "{esc_stem}"' if (esc_stem and esc_stem != esc_name) else f'name is "{esc_name}"'
+        script = "\n".join([
+            'tell application "System Events"',
+            '    if not (exists process "Keynote") then return "closed"',
+            "end tell",
+            'tell application "Keynote"',
+            "    if (count of documents) > 0 then",
+            "        try",
+            f"            set d to (first document whose {clause})",
+            '            return "ready"',
+            "        end try",
+            "    end if",
+            '    return "missing"',
+            "end tell",
+        ])
+        ok, out = self._run_applescript(script, timeout=3)
+        return ok and out == "ready"
+
     def _wait_for_keynote_doc(self, file_name: str = "", timeout: float = 8.0) -> bool:
-        """等待 Keynote 冷启动并完成文档加载，避免刚 open 完立即 play 失败。"""
+        """等待 Keynote 冷启动并完成文档加载，同时兼容带/不带 .key 后缀的文档名。"""
         deadline = time.monotonic() + timeout
-        esc_name = self._escape_applescript_str(file_name) if file_name else ""
+        p = Path(file_name) if file_name else None
+        esc_name = self._escape_applescript_str(p.name) if p else ""
+        esc_stem = self._escape_applescript_str(p.stem) if p else ""
+        clause = f'name is "{esc_name}" or name is "{esc_stem}"' if (esc_stem and esc_stem != esc_name) else f'name is "{esc_name}"'
         while time.monotonic() < deadline:
             if esc_name:
                 script = "\n".join([
                     'tell application "Keynote"',
                     "    if (count of documents) > 0 then",
                     "        try",
-                    f'            set d to (first document whose name is "{esc_name}")',
+                    f"            set d to (first document whose {clause})",
                     '            return "ready"',
                     "        on error",
                     '            return "other"',
@@ -464,20 +494,47 @@ class MacPresentationController:
             ok, out = self._run_applescript(script, timeout=4)
             if ok and out == "ready":
                 return True
-            time.sleep(0.25)
+            time.sleep(0.18)
         return False
 
+    def _is_powerpoint_pres_open(self, file_name: str = "") -> bool:
+        if not file_name:
+            return False
+        p = Path(file_name)
+        esc_name = self._escape_applescript_str(p.name)
+        esc_stem = self._escape_applescript_str(p.stem)
+        clause = f'name is "{esc_name}" or name is "{esc_stem}"' if (esc_stem and esc_stem != esc_name) else f'name is "{esc_name}"'
+        script = "\n".join([
+            'tell application "System Events"',
+            '    if not (exists process "Microsoft PowerPoint") then return "closed"',
+            "end tell",
+            'tell application "Microsoft PowerPoint"',
+            "    if (count of presentations) > 0 then",
+            "        try",
+            f"            set p to (first presentation whose {clause})",
+            '            return "ready"',
+            "        end try",
+            "    end if",
+            '    return "missing"',
+            "end tell",
+        ])
+        ok, out = self._run_applescript(script, timeout=3)
+        return ok and out == "ready"
+
     def _wait_for_powerpoint_pres(self, file_name: str = "", timeout: float = 10.0) -> bool:
-        """等待 Microsoft PowerPoint 冷启动并完成演示文稿加载。"""
+        """等待 Microsoft PowerPoint 冷启动并完成演示文稿加载，同时兼容带/不带后缀名。"""
         deadline = time.monotonic() + timeout
-        esc_name = self._escape_applescript_str(file_name) if file_name else ""
+        p = Path(file_name) if file_name else None
+        esc_name = self._escape_applescript_str(p.name) if p else ""
+        esc_stem = self._escape_applescript_str(p.stem) if p else ""
+        clause = f'name is "{esc_name}" or name is "{esc_stem}"' if (esc_stem and esc_stem != esc_name) else f'name is "{esc_name}"'
         while time.monotonic() < deadline:
             if esc_name:
                 script = "\n".join([
                     'tell application "Microsoft PowerPoint"',
                     "    if (count of presentations) > 0 then",
                     "        try",
-                    f'            set p to (first presentation whose name is "{esc_name}")',
+                    f"            set p to (first presentation whose {clause})",
                     '            return "ready"',
                     "        on error",
                     '            return "other"',
@@ -496,7 +553,7 @@ class MacPresentationController:
             ok, out = self._run_applescript(script, timeout=4)
             if ok and out == "ready":
                 return True
-            time.sleep(0.3)
+            time.sleep(0.2)
         return False
 
     def _send_nav_keycodes(self, app_name: str, mode: str, page: Optional[int] = None) -> Tuple[bool, str]:
@@ -674,7 +731,7 @@ class MacPresentationController:
             return self._build_keynote_telemetry(resolved_path, "opened")
 
         if action == "play":
-            if p and p.exists():
+            if p and p.exists() and not self._is_keynote_doc_open(p.name):
                 subprocess.run(["open", "-a", "Keynote", str(p.resolve())], capture_output=True, text=True)
                 self._wait_for_keynote_doc(p.name, timeout=8.0)
             script = "\n".join([
@@ -974,15 +1031,17 @@ class MacPresentationController:
             return self._build_powerpoint_telemetry(resolved_path, "opened")
 
         if action == "play":
-            if p and p.exists():
+            if p and p.exists() and not self._is_powerpoint_pres_open(p.name):
                 subprocess.run(["open", "-a", "Microsoft PowerPoint", str(p.resolve())], capture_output=True, text=True)
                 self._wait_for_powerpoint_pres(p.name, timeout=10.0)
             if esc_name:
+                esc_stem = self._escape_applescript_str(p.stem) if p else ""
+                p_clause = f'name is "{esc_name}" or name is "{esc_stem}"' if (esc_stem and esc_stem != esc_name) else f'name is "{esc_name}"'
                 script = "\n".join([
                     'tell application "Microsoft PowerPoint"',
                     "    activate",
                     "    try",
-                    f'        set targetPres to (first presentation whose name is "{esc_name}")',
+                    f"        set targetPres to (first presentation whose {p_clause})",
                     "        run slide show slide show settings of targetPres",
                     "    on error",
                     "        if (count of presentations) > 0 then",
@@ -1289,9 +1348,21 @@ class WindowsPresentationController:
                             if found is None:
                                 found = app.Presentations.Open(os.path.abspath(resolved_path), ReadOnly=False, Untitled=False, WithWindow=True)
                             if app.SlideShowWindows.Count == 0:
-                                found.SlideShowSettings.Run()
+                                sss = found.SlideShowSettings
+                                try:
+                                    sss.ShowType = 1             # ppShowTypeSpeaker（演讲者放映）
+                                    sss.ShowPresenterView = -1   # msoTrue（强制开启演讲者视图）
+                                except Exception:
+                                    pass
+                                sss.Run()
                         elif app.Presentations.Count > 0 and app.SlideShowWindows.Count == 0:
-                            app.ActivePresentation.SlideShowSettings.Run()
+                            sss = app.ActivePresentation.SlideShowSettings
+                            try:
+                                sss.ShowType = 1
+                                sss.ShowPresenterView = -1
+                            except Exception:
+                                pass
+                            sss.Run()
                         time.sleep(0.12)
                         return self._build_telemetry(app, resolved_path, "playing")
                     except Exception:

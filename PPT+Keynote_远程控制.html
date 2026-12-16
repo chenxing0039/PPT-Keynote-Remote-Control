@@ -182,9 +182,9 @@
       0%, 100% { opacity: 0.66; filter: drop-shadow(0 0 4px rgba(52, 211, 153, 0.35)); }
       50% { opacity: 0.88; filter: drop-shadow(0 0 9px rgba(52, 211, 153, 0.52)); }
     }
-    @keyframes liveAura {
-      0%, 100% { box-shadow: 0 0 18px rgba(16, 185, 129, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.14); }
-      50% { box-shadow: 0 0 28px rgba(16, 185, 129, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.2); }
+    @keyframes siriBreath {
+      0%, 100% { opacity: 0.58; filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.45)) drop-shadow(0 0 18px rgba(192, 132, 252, 0.30)) hue-rotate(0deg); }
+      50% { opacity: 1; filter: drop-shadow(0 0 14px rgba(244, 114, 182, 0.62)) drop-shadow(0 0 28px rgba(52, 211, 153, 0.42)) hue-rotate(28deg); }
     }
     @keyframes progressSheen {
       0% { transform: translateX(-100%); }
@@ -195,17 +195,10 @@
       50% { opacity: 0.42; }
     }
     .live-pulse { animation: pulseDot 2.2s ease-in-out infinite; }
-    .wing-base-l, .wing-base-r { opacity: 0.52; transition: opacity 0.45s ease, filter 0.45s ease; }
-    .wing-beam-l, .wing-beam-r { opacity: 0; transition: opacity 0.45s ease; }
-    .cockpit-meter.is-live .wing-base-l,
-    .cockpit-meter.is-live .wing-base-r {
-      animation: liveWingPulse 4.6s ease-in-out infinite;
-    }
-    .cockpit-meter.is-live .wing-beam-l,
-    .cockpit-meter.is-live .wing-beam-r {
-      stroke-dasharray: 220 420;
-      animation: headlightSweep 5.6s linear infinite;
-      filter: drop-shadow(0 0 5px rgba(52, 211, 153, 0.48));
+    .siri-aura-layer { opacity: 0; transition: opacity 0.6s ease; }
+    .cockpit-meter.is-live .siri-aura-layer {
+      opacity: 1;
+      animation: siriBreath 4.2s ease-in-out infinite;
     }
 
     /* ===== 顶栏：左侧星轨 Logo + 品牌名 | 在线机器 + 添加电脑 | 右侧工具 ===== */
@@ -906,26 +899,21 @@
     .mini-btn:hover { color: var(--text-main); border-color: var(--border-strong); background: rgba(255, 255, 255, 0.08); }
     .mini-btn.accent { color: var(--accent); border-color: var(--border-panel); }
 
-    /* ===== 方案 E 核心：顶部对称曲面光翼数字座舱仪表盘 ===== */
+    /* ===== 方案 2：锋芒超跑异形六边形双环数字仪表盘 + 苹果 Siri 呼吸光效 ===== */
     .cockpit-meter {
       flex-shrink: 0;
       position: relative;
-      border-radius: 16px;
-      background: var(--bg-panel);
-      border: 1.5px solid var(--zone-cockpit, var(--border-panel));
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.1), var(--zone-cockpit-glow, 0 0 0 transparent);
-      padding: 14px 20px 12px;
-      overflow: hidden;
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      padding: 12px 34px 12px;
+      overflow: visible;
       display: grid;
-      grid-template-columns: 1fr minmax(260px, 1.35fr) 1fr;
+      grid-template-columns: minmax(150px, 1fr) minmax(250px, 1.45fr) minmax(150px, 1fr);
       align-items: center;
-      gap: 12px;
-      height: var(--cockpit-h, auto);
-      min-height: 98px;
-    }
-    .cockpit-meter.is-live {
-      border-color: var(--zone-cockpit, rgba(16, 185, 129, 0.5));
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), 0 0 24px rgba(16, 185, 129, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      gap: 14px;
+      height: var(--cockpit-h, 178px);
+      min-height: 152px;
     }
     .cockpit-wings-svg {
       position: absolute;
@@ -933,30 +921,54 @@
       width: 100%;
       height: 100%;
       pointer-events: none;
+      overflow: visible;
     }
     .cockpit-left, .cockpit-center, .cockpit-right {
       position: relative;
       z-index: 2;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 0;
     }
-    .cockpit-left {
+    .gauge-ring-wrap {
+      position: relative;
+      height: 100%;
+      max-height: 156px;
+      aspect-ratio: 1 / 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .gauge-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .gauge-readout-overlay {
+      position: relative;
+      z-index: 2;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 4px;
-      padding-top: 10px;
+      gap: 3px;
       text-align: center;
+      padding-top: 4px;
     }
     .cockpit-page {
-      font-size: 42px;
+      font-size: 32px;
       font-weight: 900;
       line-height: 1;
-      letter-spacing: -1.5px;
-      color: var(--live-bright);
-      text-shadow: 0 0 18px rgba(52, 211, 153, 0.24);
+      letter-spacing: -1px;
+      color: var(--text-main);
+      text-shadow: 0 0 16px rgba(56, 189, 248, 0.32);
     }
     .cockpit-page span {
-      font-size: 21px;
+      font-size: 16px;
       color: var(--text-dim);
       font-weight: 700;
       text-shadow: none;
@@ -968,8 +980,14 @@
       color: var(--text-dim);
       letter-spacing: 0.8px;
     }
-
-    .cockpit-center {
+    .cockpit-center-card {
+      width: 100%;
+      max-width: 100%;
+      padding: 12px 16px;
+      border-radius: 10px;
+      background: linear-gradient(180deg, rgba(13, 20, 34, 0.88), rgba(7, 11, 20, 0.94));
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 8px 24px rgba(0, 0, 0, 0.45);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -983,12 +1001,18 @@
       justify-content: center;
       gap: 8px;
       max-width: 100%;
+      flex-wrap: wrap;
     }
     .cockpit-title {
-      font-size: 18px;
+      font-size: 19px;
       font-weight: 800;
-      letter-spacing: 0.3px;
+      letter-spacing: 0.4px;
+      color: var(--text-main);
       max-width: 340px;
+    }
+    .cockpit-meter .timer-readout {
+      font-size: 28px;
+      letter-spacing: 0;
     }
     .status-pill {
       display: inline-flex;
@@ -2801,12 +2825,15 @@
         }
       }
 
+      const GAUGE_R = 62;
+      const GAUGE_ARC_LEN = 2 * Math.PI * GAUGE_R * (240 / 360);
+
       function renderCockpitTimerOnly() {
         const el = document.getElementById('cockpitTimerReadout');
         if (!el) { renderAll(); return; }
         const tm = getTimerMachine();
         const isOnline = !!(tm && tm.online);
-        el.textContent = isOnline ? state.timer.formatted : '00:00';
+        el.textContent = isOnline ? state.timer.formatted : '00:00:00';
         const cls = ['timer-readout', 'mono'];
         el.style.color = '';
         el.style.textShadow = '';
@@ -2822,10 +2849,23 @@
           cls.push('amber');
         }
         el.className = cls.join(' ');
-        const bar = document.getElementById('cockpitTimerProgress');
-        if (bar) {
-          bar.style.width = `${Math.round((state.timer.progress || 0) * 100)}%`;
-          bar.style.background = (isOnline && state.timer.displayHex) ? state.timer.displayHex : '';
+
+        const p = isOnline ? Math.max(0, Math.min(1, Number(state.timer.progress || 0))) : 0;
+        const arc = document.getElementById('cockpitTimerArc');
+        if (arc) {
+          arc.setAttribute('stroke-dasharray', `${(GAUGE_ARC_LEN * p).toFixed(1)} 420`);
+          if (isOnline && state.timer.color === 'red') arc.setAttribute('stroke', '#f43f5e');
+          else if (isOnline && state.timer.color === 'custom' && state.timer.displayHex) arc.setAttribute('stroke', state.timer.displayHex);
+          else arc.setAttribute('stroke', 'url(#timerGaugeGrad)');
+        }
+        const needle = document.getElementById('cockpitTimerNeedle');
+        if (needle) {
+          const rad = (150 + 240 * p) * Math.PI / 180;
+          needle.setAttribute('x1', (80 + 49 * Math.cos(rad)).toFixed(1));
+          needle.setAttribute('y1', (80 + 49 * Math.sin(rad)).toFixed(1));
+          needle.setAttribute('x2', (80 + 67 * Math.cos(rad)).toFixed(1));
+          needle.setAttribute('y2', (80 + 67 * Math.sin(rad)).toFixed(1));
+          needle.setAttribute('opacity', p > 0.005 ? '1' : '0.25');
         }
         syncTimerPanelInPlace();
       }
@@ -2862,9 +2902,6 @@
       function runAction(action) {
         const bindings = getCurrentBindings();
         if (!bindings.length) { showToast(t('noFileSelected'), 'warn'); return; }
-        if (action === 'close') {
-          if (!window.confirm(t('confirmClose'))) return;
-        }
         const backendAction = action === 'exit' ? 'stop_play' : action;
         const { sent, targets } = emitCmd(bindings, backendAction);
         if (sent === 0) { showToast(t('noOnline'), 'danger'); return; }
@@ -3221,95 +3258,170 @@
         const wingColorL = anyPlaying ? 'var(--live-bright)' : 'var(--wing-left)';
         const wingColorR = anyPlaying ? 'var(--live-bright)' : 'var(--wing-right)';
 
-        // 生成左右对称的跑车仪表刻度线
-        let leftTicks = '';
-        let rightTicks = '';
-        for (let i = 0; i <= 18; i++) {
-          const u = i / 18;
-          const major = i % 3 === 0;
-          const len = major ? 9 : 4.5;
-          const lx = 26 + u * 238;
-          const ly = 36 - Math.sin(u * Math.PI) * 14;
-          leftTicks += `<line x1="${lx.toFixed(1)}" y1="${ly.toFixed(1)}" x2="${(lx + 1.5).toFixed(1)}" y2="${(ly + len).toFixed(1)}" stroke="${wingColorL}" stroke-opacity="${major ? 0.52 : 0.24}" stroke-width="${major ? 1.4 : 1}"/>`;
-          const rx = 974 - u * 238;
-          const ry = 36 - Math.sin(u * Math.PI) * 14;
-          rightTicks += `<line x1="${rx.toFixed(1)}" y1="${ry.toFixed(1)}" x2="${(rx - 1.5).toFixed(1)}" y2="${(ry + len).toFixed(1)}" stroke="${wingColorR}" stroke-opacity="${major ? 0.52 : 0.24}" stroke-width="${major ? 1.4 : 1}"/>`;
+        // 生成方案 2：左右真实跑车双圆表盘 36 格径向刻度
+        const pageP = Math.max(0, Math.min(1, pct / 100));
+        const tm = getTimerMachine();
+        const isTmOn = !!(tm && tm.online);
+        const tmP = isTmOn ? Math.max(0, Math.min(1, Number(state.timer.progress || 0))) : 0;
+
+        let leftDialTicks = '';
+        let rightDialTicks = '';
+        const N_TICKS = 36;
+        for (let i = 0; i <= N_TICKS; i++) {
+          const u = i / N_TICKS;
+          const deg = 150 + 240 * u;
+          const rad = (deg * Math.PI) / 180;
+          const major = i % 6 === 0;
+          const rOut = 72;
+          const rIn = major ? 61 : 65;
+          const x1 = (80 + rIn * Math.cos(rad)).toFixed(1);
+          const y1 = (80 + rIn * Math.sin(rad)).toFixed(1);
+          const x2 = (80 + rOut * Math.cos(rad)).toFixed(1);
+          const y2 = (80 + rOut * Math.sin(rad)).toFixed(1);
+
+          // 左表：页码刻度（末尾 20% 红色警戒区，已到达页码发光青蓝）
+          const isRedL = u >= 0.82;
+          const isLitL = u <= pageP && pageP > 0;
+          const colL = isRedL ? '#f43f5e' : (isLitL ? '#38bdf8' : '#64748b');
+          const opL = isLitL ? (major ? 0.95 : 0.78) : (isRedL ? (major ? 0.72 : 0.45) : (major ? 0.45 : 0.22));
+          leftDialTicks += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${colL}" stroke-opacity="${opL}" stroke-width="${major ? 2.0 : 1.2}" stroke-linecap="round"/>`;
+
+          // 右表：倒计时刻度（绿 -> 琥珀 -> 猩红渐进区）
+          const colR = u >= 0.78 ? '#f43f5e' : (u >= 0.48 ? '#f59e0b' : '#34d399');
+          const isLitR = u <= tmP && tmP > 0;
+          const opR = isLitR ? (major ? 0.95 : 0.75) : (major ? 0.42 : 0.2);
+          rightDialTicks += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${colR}" stroke-opacity="${opR}" stroke-width="${major ? 2.0 : 1.2}" stroke-linecap="round"/>`;
         }
+
+        const lRad = ((150 + 240 * pageP) * Math.PI) / 180;
+        const lx1 = (80 + 49 * Math.cos(lRad)).toFixed(1), ly1 = (80 + 49 * Math.sin(lRad)).toFixed(1);
+        const lx2 = (80 + 67 * Math.cos(lRad)).toFixed(1), ly2 = (80 + 67 * Math.sin(lRad)).toFixed(1);
+
+        const rRad = ((150 + 240 * tmP) * Math.PI) / 180;
+        const rx1 = (80 + 49 * Math.cos(rRad)).toFixed(1), ry1 = (80 + 49 * Math.sin(rRad)).toFixed(1);
+        const rx2 = (80 + 67 * Math.cos(rRad)).toFixed(1), ry2 = (80 + 67 * Math.sin(rRad)).toFixed(1);
+
+        const tmCls = ['timer-readout', 'mono'];
+        let tmInline = '';
+        let tmArcStroke = 'url(#timerGaugeGrad)';
+        if (!isTmOn || state.timer.status === 'stopped') {
+          tmCls.push('standby');
+        } else if (state.timer.color === 'red') {
+          tmCls.push('red');
+          tmArcStroke = '#f43f5e';
+          if (state.timer.isOvertime && state.timer.overtimeMode === 'blink') tmCls.push('blink');
+        } else if (state.timer.color === 'custom' && state.timer.displayHex) {
+          tmInline = `color:${esc(state.timer.displayHex)};text-shadow:0 0 18px ${esc(state.timer.displayHex)}55;`;
+          tmArcStroke = esc(state.timer.displayHex);
+        } else if (state.timer.color === 'amber') {
+          tmCls.push('amber');
+        }
+
+        const hexOuter = 'M 14 90 L 66 12 L 266 12 L 314 28 L 686 28 L 734 12 L 934 12 L 986 90 L 934 168 L 734 168 L 686 152 L 314 152 L 266 168 L 66 168 Z';
+        const hexInner = 'M 24 90 L 72 20 L 262 20 L 310 36 L 690 36 L 738 20 L 928 20 L 976 90 L 928 160 L 738 160 L 690 144 L 310 144 L 262 160 L 72 160 Z';
+        const zoneBorder = (state.zoneColors && state.zoneColors.cockpit) ? state.zoneColors.cockpit : '#334155';
 
         return `
           <section class="cockpit-meter ${anyPlaying ? 'is-live' : ''}">
-            <svg class="cockpit-wings-svg" viewBox="0 0 1000 120" preserveAspectRatio="none">
+            <svg class="cockpit-wings-svg" viewBox="0 0 1000 180" preserveAspectRatio="none">
               <defs>
-                <linearGradient id="wingGradL" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stop-color="${wingColorL}" stop-opacity="0.08"/>
-                  <stop offset="65%" stop-color="${wingColorL}" stop-opacity="0.88"/>
-                  <stop offset="100%" stop-color="${wingColorL}" stop-opacity="0.16"/>
+                <linearGradient id="hexChassisBg" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#131c2e" stop-opacity="0.96"/>
+                  <stop offset="50%" stop-color="#0b111e" stop-opacity="0.98"/>
+                  <stop offset="100%" stop-color="#070b14" stop-opacity="0.98"/>
                 </linearGradient>
-                <linearGradient id="wingGradR" x1="100%" y1="0%" x2="0%" y2="0%">
-                  <stop offset="0%" stop-color="${wingColorR}" stop-opacity="0.08"/>
-                  <stop offset="65%" stop-color="${wingColorR}" stop-opacity="0.88"/>
-                  <stop offset="100%" stop-color="${wingColorR}" stop-opacity="0.16"/>
-                </linearGradient>
-                <linearGradient id="beamGradL" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stop-color="#34d399" stop-opacity="0"/>
-                  <stop offset="55%" stop-color="#6ee7b7" stop-opacity="0.52"/>
-                  <stop offset="100%" stop-color="#a7f3d0" stop-opacity="0.72"/>
-                </linearGradient>
-                <linearGradient id="beamGradR" x1="100%" y1="0%" x2="0%" y2="0%">
-                  <stop offset="0%" stop-color="#34d399" stop-opacity="0"/>
-                  <stop offset="55%" stop-color="#6ee7b7" stop-opacity="0.52"/>
-                  <stop offset="100%" stop-color="#a7f3d0" stop-opacity="0.72"/>
+                <pattern id="carbonWeave" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                  <rect width="8" height="8" fill="none"/>
+                  <line x1="0" y1="0" x2="0" y2="8" stroke="rgba(255,255,255,0.035)" stroke-width="2"/>
+                </pattern>
+                <linearGradient id="siriMultiGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#38bdf8"/>
+                  <stop offset="25%" stop-color="#6366f1"/>
+                  <stop offset="50%" stop-color="#c084fc"/>
+                  <stop offset="75%" stop-color="#f472b6"/>
+                  <stop offset="100%" stop-color="#34d399"/>
                 </linearGradient>
               </defs>
-              <path class="wing-base-l" d="M 10 34 Q 155 8 272 22 L 322 96" fill="none" stroke="url(#wingGradL)" stroke-width="2.2"/>
-              <path class="wing-beam-l" d="M 10 34 Q 155 8 272 22 L 322 96" fill="none" stroke="url(#beamGradL)" stroke-width="3" stroke-linecap="round"/>
-              ${leftTicks}
-              <path d="M 24 104 L 314 104" fill="none" stroke="${wingColorL}" stroke-opacity="${anyPlaying ? '0.35' : '0.18'}" stroke-width="1"/>
-
-              <path class="wing-base-r" d="M 990 34 Q 845 8 728 22 L 678 96" fill="none" stroke="url(#wingGradR)" stroke-width="2.2"/>
-              <path class="wing-beam-r" d="M 990 34 Q 845 8 728 22 L 678 96" fill="none" stroke="url(#beamGradR)" stroke-width="3" stroke-linecap="round"/>
-              ${rightTicks}
-              <path d="M 976 104 L 686 104" fill="none" stroke="${wingColorR}" stroke-opacity="${anyPlaying ? '0.35' : '0.18'}" stroke-width="1"/>
+              <!-- 异形六边形装甲底壳 -->
+              <path d="${hexOuter}" fill="url(#hexChassisBg)" stroke="${zoneBorder}" stroke-width="1.8"/>
+              <path d="${hexOuter}" fill="url(#carbonWeave)"/>
+              <path d="${hexInner}" fill="none" stroke="rgba(148,163,184,0.16)" stroke-width="1.1"/>
+              <!-- 8 颗超跑金属角钉 -->
+              <circle cx="72" cy="24" r="2.2" fill="#475569"/><circle cx="262" cy="24" r="2.2" fill="#475569"/>
+              <circle cx="738" cy="24" r="2.2" fill="#475569"/><circle cx="928" cy="24" r="2.2" fill="#475569"/>
+              <circle cx="72" cy="156" r="2.2" fill="#475569"/><circle cx="262" cy="156" r="2.2" fill="#475569"/>
+              <circle cx="738" cy="156" r="2.2" fill="#475569"/><circle cx="928" cy="156" r="2.2" fill="#475569"/>
+              <!-- 苹果 Siri 多色融合呼吸光环（全屏放映时点亮） -->
+              <g class="siri-aura-layer">
+                <path d="${hexOuter}" fill="none" stroke="url(#siriMultiGrad)" stroke-width="5.5" stroke-opacity="0.32"/>
+                <path d="${hexOuter}" fill="none" stroke="url(#siriMultiGrad)" stroke-width="2.4"/>
+              </g>
             </svg>
 
+            <!-- 左圆表：当前页码实时联动仪表 -->
             <div class="cockpit-left">
-              <div class="cockpit-page mono">${curStr}<span>/ ${totStr}</span></div>
-              <div class="cockpit-kicker">${esc(t('curPage'))}</div>
-            </div>
-
-            <div class="cockpit-center">
-              <div class="cockpit-title-row">
-                <div class="cockpit-title truncate">${esc(title)}</div>
-                <span class="status-pill ${anyPlaying ? 'live' : ''}">
-                  <span style="width:6px;height:6px;border-radius:50%;background:currentColor;" class="${anyPlaying ? 'live-pulse' : ''}"></span>
-                  ${esc(anyPlaying ? t('playing') : t('standby'))}
-                </span>
-                ${hasDesync ? `<span class="status-pill danger">${esc(t('desyncWarn'))}</span>` : ''}
+              <div class="gauge-ring-wrap">
+                <svg class="gauge-svg" viewBox="0 0 160 160">
+                  <defs>
+                    <linearGradient id="pageGaugeGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="#0284c7"/>
+                      <stop offset="70%" stop-color="#38bdf8"/>
+                      <stop offset="100%" stop-color="#34d399"/>
+                    </linearGradient>
+                  </defs>
+                  <circle cx="80" cy="80" r="76" fill="rgba(6,10,18,0.88)" stroke="rgba(148,163,184,0.22)" stroke-width="1.5"/>
+                  <circle cx="80" cy="80" r="56" fill="none" stroke="rgba(56,189,248,0.10)" stroke-width="1"/>
+                  ${leftDialTicks}
+                  <circle cx="80" cy="80" r="${GAUGE_R}" fill="none" stroke="rgba(148,163,184,0.14)" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="${GAUGE_ARC_LEN.toFixed(1)} 420" transform="rotate(150 80 80)"/>
+                  <circle cx="80" cy="80" r="${GAUGE_R}" fill="none" stroke="url(#pageGaugeGrad)" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="${(GAUGE_ARC_LEN * pageP).toFixed(1)} 420" transform="rotate(150 80 80)" style="filter:drop-shadow(0 0 5px rgba(56,189,248,0.55));"/>
+                  <line x1="${lx1}" y1="${ly1}" x2="${lx2}" y2="${ly2}" stroke="#e0f2fe" stroke-width="2.2" stroke-linecap="round" opacity="${pageP > 0 ? '1' : '0.25'}"/>
+                </svg>
+                <div class="gauge-readout-overlay">
+                  <div class="cockpit-page mono">${curStr}<span>/ ${totStr}</span></div>
+                  <div class="cockpit-kicker">${esc(t('curPage'))}</div>
+                </div>
               </div>
-              <div class="progress-track"><div class="progress-fill" style="width:${pct}%;"></div></div>
-              ${centerFilesHtml}
             </div>
 
+            <!-- 中控屏：播放状态 + 节目名 + 进度条 + 文件页码 -->
+            <div class="cockpit-center">
+              <div class="cockpit-center-card">
+                <div class="cockpit-title-row">
+                  <span class="status-pill ${anyPlaying ? 'live' : ''}">
+                    <span style="width:6px;height:6px;border-radius:50%;background:currentColor;" class="${anyPlaying ? 'live-pulse' : ''}"></span>
+                    ${esc(anyPlaying ? t('playing') : t('standby'))}
+                  </span>
+                  ${hasDesync ? `<span class="status-pill danger">${esc(t('desyncWarn'))}</span>` : ''}
+                </div>
+                <div class="cockpit-title truncate">${esc(title)}</div>
+                <div class="progress-track"><div class="progress-fill" style="width:${pct}%;"></div></div>
+                ${centerFilesHtml}
+              </div>
+            </div>
+
+            <!-- 右圆表：演讲倒计时实时联动仪表 -->
             <div class="cockpit-right">
-              ${(() => {
-                const tm = getTimerMachine();
-                const isOn = !!(tm && tm.online);
-                const cls = ['timer-readout', 'mono'];
-                let inlineStyle = '';
-                if (!isOn || state.timer.status === 'stopped') cls.push('standby');
-                else if (state.timer.color === 'red') {
-                  cls.push('red');
-                  if (state.timer.isOvertime && state.timer.overtimeMode === 'blink') cls.push('blink');
-                } else if (state.timer.color === 'custom' && state.timer.displayHex) {
-                  inlineStyle = `color:${esc(state.timer.displayHex)};text-shadow:0 0 18px ${esc(state.timer.displayHex)}55;`;
-                } else if (state.timer.color === 'amber') cls.push('amber');
-                const barBg = (isOn && state.timer.displayHex) ? `background:${esc(state.timer.displayHex)};` : '';
-                return `
-                  <div id="cockpitTimerReadout" class="${cls.join(' ')}" style="${inlineStyle}">${isOn ? esc(state.timer.formatted) : '00:00'}</div>
-                  <div class="progress-track" style="width:130px;height:3px;margin-top:2px;"><div id="cockpitTimerProgress" class="progress-fill" style="width:${Math.round((state.timer.progress || 0) * 100)}%;${barBg}"></div></div>
+              <div class="gauge-ring-wrap">
+                <svg class="gauge-svg" viewBox="0 0 160 160">
+                  <defs>
+                    <linearGradient id="timerGaugeGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="#34d399"/>
+                      <stop offset="55%" stop-color="#f59e0b"/>
+                      <stop offset="100%" stop-color="#f43f5e"/>
+                    </linearGradient>
+                  </defs>
+                  <circle cx="80" cy="80" r="76" fill="rgba(6,10,18,0.88)" stroke="rgba(148,163,184,0.22)" stroke-width="1.5"/>
+                  <circle cx="80" cy="80" r="56" fill="none" stroke="rgba(52,211,153,0.10)" stroke-width="1"/>
+                  ${rightDialTicks}
+                  <circle cx="80" cy="80" r="${GAUGE_R}" fill="none" stroke="rgba(148,163,184,0.14)" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="${GAUGE_ARC_LEN.toFixed(1)} 420" transform="rotate(150 80 80)"/>
+                  <circle id="cockpitTimerArc" cx="80" cy="80" r="${GAUGE_R}" fill="none" stroke="${tmArcStroke}" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="${(GAUGE_ARC_LEN * tmP).toFixed(1)} 420" transform="rotate(150 80 80)" style="filter:drop-shadow(0 0 5px rgba(52,211,153,0.45));"/>
+                  <line id="cockpitTimerNeedle" x1="${rx1}" y1="${ry1}" x2="${rx2}" y2="${ry2}" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="${tmP > 0.005 ? '1' : '0.25'}"/>
+                </svg>
+                <div class="gauge-readout-overlay">
+                  <div id="cockpitTimerReadout" class="${tmCls.join(' ')}" style="${tmInline}">${isTmOn ? esc(state.timer.formatted) : '00:00:00'}</div>
                   <div class="cockpit-kicker">${esc(timerLabel)}</div>
-                `;
-              })()}
+                </div>
+              </div>
             </div>
           </section>
         `;
