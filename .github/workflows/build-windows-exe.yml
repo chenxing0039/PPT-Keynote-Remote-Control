@@ -41,6 +41,7 @@ jobs:
             --onefile `
             --windowed `
             --name ShowAgentWin `
+            --icon "assets/icons/slide_control.ico" `
             --add-data "PPT+Keynote_远程控制.html;." `
             --collect-all websockets `
             --collect-all pystray `

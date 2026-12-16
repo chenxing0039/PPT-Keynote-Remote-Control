@@ -48,6 +48,21 @@ mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 cp "$OUT_BIN" "$APP_BUNDLE/Contents/MacOS/${APP_NAME}"
 chmod +x "$APP_BUNDLE/Contents/MacOS/${APP_NAME}"
 
+ICON_PNG="$ROOT_DIR/assets/icons/slide_control.png"
+ICON_PLIST_ENTRY=""
+if [[ -f "$ICON_PNG" ]]; then
+  echo "    生成自定义图标 AppIcon.icns..."
+  ICONSET="$BUILD_STAGE/AppIcon.iconset"
+  mkdir -p "$ICONSET"
+  for sz in 16 32 128 256 512; do
+    sips -z $sz $sz "$ICON_PNG" --out "$ICONSET/icon_${sz}x${sz}.png" >/dev/null
+    sz2=$((sz * 2))
+    sips -z $sz2 $sz2 "$ICON_PNG" --out "$ICONSET/icon_${sz}x${sz}@2x.png" >/dev/null
+  done
+  iconutil -c icns "$ICONSET" -o "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
+  ICON_PLIST_ENTRY="  <key>CFBundleIconFile</key><string>AppIcon</string>"
+fi
+
 cat > "$APP_BUNDLE/Contents/Info.plist" <<PLIST_EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -59,6 +74,7 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<PLIST_EOF
   <string>${APP_NAME}</string>
   <key>CFBundleExecutable</key>
   <string>${APP_NAME}</string>
+${ICON_PLIST_ENTRY}
   <key>CFBundleIdentifier</key>
   <string>${BUNDLE_ID}</string>
   <key>CFBundleInfoDictionaryVersion</key>

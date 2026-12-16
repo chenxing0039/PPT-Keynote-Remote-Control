@@ -428,32 +428,140 @@
       flex: 1;
       min-height: 0;
       display: grid;
-      grid-template-columns: 280px 1fr;
-      gap: 16px;
+      grid-template-columns: var(--left-col-w, 300px) 8px minmax(0, 1fr);
+      gap: 4px;
       align-items: stretch;
     }
     .left-column {
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 2px;
       min-height: 0;
+      min-width: 0;
       overflow: hidden;
     }
     .left-files-panel {
-      flex: 1 1 auto;
-      min-height: 150px;
+      flex: 1 1 0;
+      min-height: 110px;
+      border-color: var(--zone-files, var(--border-panel));
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08), var(--zone-files-glow, 0 0 0 transparent);
     }
     .timer-panel {
-      flex: 0 0 auto;
+      flex: var(--timer-panel-flex, 0 0 auto);
+      height: var(--timer-panel-h, auto);
+      min-height: 155px;
+      max-height: 70%;
+      overflow-y: auto;
       background: var(--bg-panel);
-      border: 1px solid var(--border-panel);
+      border: 1.5px solid var(--zone-timer, var(--border-panel));
       border-radius: 14px;
       padding: 10px 12px;
       display: flex;
       flex-direction: column;
       gap: 7px;
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.08), var(--zone-timer-glow, 0 0 0 transparent);
     }
+    .splitter-v {
+      width: 8px;
+      cursor: col-resize;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      touch-action: none;
+      border-radius: 4px;
+      transition: background 0.14s;
+    }
+    .splitter-v::after {
+      content: "";
+      width: 2px;
+      height: 44px;
+      border-radius: 2px;
+      background: rgba(148, 163, 184, 0.28);
+      transition: all 0.14s;
+    }
+    .splitter-v:hover, .splitter-v.dragging { background: rgba(56, 189, 248, 0.10); }
+    .splitter-v:hover::after, .splitter-v.dragging::after { background: var(--accent); height: 68px; box-shadow: 0 0 10px var(--accent-glow); }
+
+    .splitter-h {
+      height: 8px;
+      flex-shrink: 0;
+      cursor: row-resize;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      touch-action: none;
+      border-radius: 4px;
+      transition: background 0.14s;
+    }
+    .splitter-h::after {
+      content: "";
+      height: 2px;
+      width: 44px;
+      border-radius: 2px;
+      background: rgba(148, 163, 184, 0.28);
+      transition: all 0.14s;
+    }
+    .splitter-h:hover, .splitter-h.dragging { background: rgba(56, 189, 248, 0.10); }
+    .splitter-h:hover::after, .splitter-h.dragging::after { background: var(--accent); width: 72px; box-shadow: 0 0 10px var(--accent-glow); }
+
+    body.is-locked .splitter-v,
+    body.is-locked .splitter-h {
+      pointer-events: none;
+      cursor: default;
+      opacity: 0.22;
+    }
+
+    .tm-colors-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .tm-swatch {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.12s;
+      padding: 0;
+      flex-shrink: 0;
+    }
+    .tm-swatch:hover { transform: scale(1.15); }
+    .tm-swatch.on { border-color: #ffffff; box-shadow: 0 0 0 2px var(--accent); transform: scale(1.12); }
+    .tm-color-picker {
+      width: 22px;
+      height: 20px;
+      padding: 0;
+      border: 1px solid var(--border-soft);
+      border-radius: 5px;
+      background: transparent;
+      cursor: pointer;
+    }
+    .zone-color-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      background: var(--bg-inset);
+      border: 1px solid var(--border-soft);
+      font-size: 11.5px;
+    }
+    .zone-dots { display: flex; align-items: center; gap: 4px; }
+    .zone-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.25);
+      cursor: pointer;
+      padding: 0;
+    }
+    .zone-dot.on { border-color: #fff; box-shadow: 0 0 0 1.5px var(--accent); transform: scale(1.12); }
+
     .tm-head {
       display: flex;
       align-items: center;
@@ -531,7 +639,7 @@
 
     .panel-box {
       background: var(--bg-panel);
-      border: 1px solid var(--border-panel);
+      border: 1.5px solid var(--border-panel);
       border-radius: 14px;
       padding: 14px;
       display: flex;
@@ -544,9 +652,22 @@
     .right-column {
       flex: 1;
       min-height: 0;
+      min-width: 0;
       display: flex;
       flex-direction: column;
-      gap: 13px;
+      gap: 2px;
+      overflow: hidden;
+    }
+    .cue-zone-box {
+      flex: 1 1 0;
+      min-height: 120px;
+      display: flex;
+      flex-direction: column;
+      padding: 10px;
+      border-radius: 14px;
+      border: 1.5px solid var(--zone-cues, transparent);
+      background: var(--zone-cues-bg, transparent);
+      box-shadow: var(--zone-cues-glow, none);
       overflow: hidden;
     }
     .panel-scroll {
@@ -699,18 +820,19 @@
       position: relative;
       border-radius: 16px;
       background: var(--bg-panel);
-      border: 1px solid var(--border-panel);
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-      padding: 16px 20px 14px;
+      border: 1.5px solid var(--zone-cockpit, var(--border-panel));
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.1), var(--zone-cockpit-glow, 0 0 0 transparent);
+      padding: 14px 20px 12px;
       overflow: hidden;
       display: grid;
       grid-template-columns: 1fr minmax(260px, 1.35fr) 1fr;
       align-items: center;
       gap: 12px;
-      min-height: 112px;
+      height: var(--cockpit-h, auto);
+      min-height: 98px;
     }
     .cockpit-meter.is-live {
-      border-color: rgba(16, 185, 129, 0.5);
+      border-color: var(--zone-cockpit, rgba(16, 185, 129, 0.5));
       box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), 0 0 24px rgba(16, 185, 129, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.12);
     }
     .cockpit-wings-svg {
@@ -1071,8 +1193,8 @@
       flex-shrink: 0;
       width: 100%;
       background: var(--bg-panel);
-      border-top: 1px solid var(--border-panel);
-      box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      border-top: 2px solid var(--zone-footer, var(--border-panel));
+      box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08), var(--zone-footer-glow, 0 0 0 transparent);
       padding: 9px 16px 13px;
       display: flex;
       flex-direction: column;
@@ -1403,6 +1525,16 @@
       <span style="font-weight:700;" data-i18n="lockLayout">锁定排版（防误拖）</span>
       <input type="checkbox" id="chkEditLock" style="width:16px;height:16px;accent-color:var(--warn);" />
     </div>
+
+    <div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+        <span class="set-label" style="margin-bottom:0;">分区边框颜色</span>
+        <button type="button" id="btnResetZoneColors" class="mini-btn">恢复默认色</button>
+      </div>
+      <div id="zoneBorderColorsBox" style="display:flex;flex-direction:column;gap:5px;"></div>
+    </div>
+
+    <button type="button" id="btnResetLayout" class="set-opt" style="width:100%;">恢复默认分区大小</button>
   </div>
 
   <!-- 主工作区 -->
@@ -2097,6 +2229,25 @@
       };
 
       const TIMER_PORT = 8767;
+      const TIMER_COLOR_PRESETS = [
+        { name: '默认白', hex: '' },
+        { name: '极光蓝', hex: '#38bdf8' },
+        { name: '流光金', hex: '#f59e0b' },
+        { name: '翡翠绿', hex: '#34d399' },
+        { name: '熔岩红', hex: '#fb7185' },
+        { name: '星云紫', hex: '#c084fc' },
+      ];
+      const ZONE_DEFS = [
+        { key: 'files', label: '文件列表' },
+        { key: 'timer', label: '演讲倒计时' },
+        { key: 'cockpit', label: '顶部仪表盘' },
+        { key: 'cues', label: '台本按钮区' },
+        { key: 'footer', label: '底部播控键' },
+      ];
+      const ZONE_COLOR_PRESETS = ['', '#38bdf8', '#f59e0b', '#fb7185', '#34d399', '#c084fc'];
+      const DEFAULT_LAYOUT = { leftW: 300, timerH: 0, cockpitH: 0 };
+      const DEFAULT_ZONE_COLORS = { files: '', timer: '', cockpit: '', cues: '', footer: '' };
+
       const state = {
         defaultPort: DEFAULT_PORT,
         theme: 'blue',       // blue(极光蓝) | gold(流光金) | red(熔岩红) | obsidian(曜石黑)
@@ -2106,6 +2257,8 @@
         syncFlip: true,
         editLocked: false,
         searchQuery: '',
+        layout: { ...DEFAULT_LAYOUT },
+        zoneColors: { ...DEFAULT_ZONE_COLORS },
         machines: [],
         buttons: [],
         activeTarget: { mode: 'none', buttonId: null, machineId: null, fileId: null, fileName: '', path: '', pages: 0, currentPage: 1, isOpen: false, isPlaying: false },
@@ -2116,6 +2269,8 @@
           formatted: '00:00',
           status: 'stopped',
           color: 'normal',
+          textColor: '',
+          displayHex: '#f8fafc',
           overtimeMode: 'countup',
           isOvertime: false,
           progress: 0,
@@ -2125,6 +2280,62 @@
         timerCustomMin: '15',
         timerMsgDraft: '',
       };
+
+      function applyLayoutAndZones() {
+        const rootStyle = document.documentElement.style;
+        const leftW = Math.max(220, Math.min(580, Number(state.layout.leftW) || 300));
+        rootStyle.setProperty('--left-col-w', `${leftW}px`);
+        if (Number(state.layout.timerH) > 0) {
+          rootStyle.setProperty('--timer-panel-h', `${Math.max(155, Math.min(540, Number(state.layout.timerH)))}px`);
+          rootStyle.setProperty('--timer-panel-flex', '0 0 auto');
+        } else {
+          rootStyle.removeProperty('--timer-panel-h');
+          rootStyle.removeProperty('--timer-panel-flex');
+        }
+        if (Number(state.layout.cockpitH) > 0) {
+          rootStyle.setProperty('--cockpit-h', `${Math.max(98, Math.min(300, Number(state.layout.cockpitH)))}px`);
+        } else {
+          rootStyle.removeProperty('--cockpit-h');
+        }
+
+        const zc = state.zoneColors || {};
+        for (const z of ZONE_DEFS) {
+          const val = (zc[z.key] || '').trim();
+          if (val) {
+            rootStyle.setProperty(`--zone-${z.key}`, val);
+            rootStyle.setProperty(`--zone-${z.key}-glow`, `0 0 16px ${val}33`);
+            if (z.key === 'cues') rootStyle.setProperty('--zone-cues-bg', 'rgba(255,255,255,0.015)');
+          } else {
+            rootStyle.removeProperty(`--zone-${z.key}`);
+            rootStyle.removeProperty(`--zone-${z.key}-glow`);
+            if (z.key === 'cues') rootStyle.removeProperty('--zone-cues-bg');
+          }
+        }
+        document.body.classList.toggle('is-locked', !!(state.showMode || state.editLocked));
+      }
+
+      function renderZoneBorderControls() {
+        const box = document.getElementById('zoneBorderColorsBox');
+        if (!box) return;
+        const zc = state.zoneColors || {};
+        box.innerHTML = ZONE_DEFS.map(z => {
+          const cur = (zc[z.key] || '').toLowerCase();
+          const dots = ZONE_COLOR_PRESETS.map(hx => {
+            const on = cur === hx.toLowerCase();
+            const bg = hx || 'linear-gradient(135deg,#334155 45%,#94a3b8 55%)';
+            return `<button type="button" class="zone-dot ${on ? 'on' : ''}" data-zone-key="${z.key}" data-zone-hex="${hx}" style="background:${bg};" title="${hx ? hx : '跟随主题默认'}"></button>`;
+          }).join('');
+          return `
+            <div class="zone-color-row">
+              <span style="font-weight:700;color:var(--text-main);">${esc(z.label)}</span>
+              <div class="zone-dots">
+                ${dots}
+                <input type="color" class="tm-color-picker" data-zone-picker="${z.key}" value="${cur || '#38bdf8'}" title="自定义边框颜色" />
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
 
       const sockets = new Map();
       const pendingUploadAcks = new Map();
@@ -2195,6 +2406,8 @@
           theme: state.theme,
           lang: state.lang,
           syncFlip: state.syncFlip,
+          layout: state.layout,
+          zoneColors: state.zoneColors,
           buttons: state.buttons,
           manualMachines: state.machines.map(m => ({
             id: m.id, name: m.name, ip: m.ip, port: m.port || (m.role === 'timer' ? TIMER_PORT : DEFAULT_PORT), role: m.role || 'ppt', os: m.os, software: m.software,
@@ -2209,6 +2422,12 @@
         if (['blue', 'gold', 'red', 'obsidian'].includes(rawTheme)) state.theme = rawTheme;
         if (['zh-CN', 'zh-TW', 'en', 'ja', 'ko'].includes(parsed.lang)) state.lang = parsed.lang;
         if (typeof parsed.syncFlip === 'boolean') state.syncFlip = parsed.syncFlip;
+        if (parsed.layout && typeof parsed.layout === 'object') {
+          state.layout = { ...DEFAULT_LAYOUT, ...parsed.layout };
+        }
+        if (parsed.zoneColors && typeof parsed.zoneColors === 'object') {
+          state.zoneColors = { ...DEFAULT_ZONE_COLORS, ...parsed.zoneColors };
+        }
         if (Array.isArray(parsed.buttons) && parsed.buttons.length) {
           state.buttons = parsed.buttons.map((b, idx) => ({
             id: b.id || `btn_${idx + 1}`,
@@ -2406,6 +2625,8 @@
             formatted: msg.formatted || '00:00',
             status: msg.status || 'stopped',
             color: msg.color || 'normal',
+            textColor: msg.text_color || '',
+            displayHex: msg.display_hex || '#f8fafc',
             overtimeMode: msg.overtime_mode || 'countup',
             isOvertime: !!msg.is_overtime,
             progress: Number(msg.progress || 0),
@@ -2480,14 +2701,30 @@
         const isOnline = !!(tm && tm.online);
         el.textContent = isOnline ? state.timer.formatted : '00:00';
         const cls = ['timer-readout', 'mono'];
-        if (!isOnline || state.timer.status === 'stopped') cls.push('standby');
-        else if (state.timer.color === 'red') {
+        el.style.color = '';
+        el.style.textShadow = '';
+        if (!isOnline || state.timer.status === 'stopped') {
+          cls.push('standby');
+        } else if (state.timer.color === 'red') {
           cls.push('red');
           if (state.timer.isOvertime && state.timer.overtimeMode === 'blink') cls.push('blink');
-        } else if (state.timer.color === 'amber') cls.push('amber');
+        } else if (state.timer.color === 'custom' && state.timer.displayHex) {
+          el.style.color = state.timer.displayHex;
+          el.style.textShadow = `0 0 18px ${state.timer.displayHex}55`;
+        } else if (state.timer.color === 'amber') {
+          cls.push('amber');
+        }
         el.className = cls.join(' ');
         const bar = document.getElementById('cockpitTimerProgress');
-        if (bar) bar.style.width = `${Math.round((state.timer.progress || 0) * 100)}%`;
+        if (bar) {
+          bar.style.width = `${Math.round((state.timer.progress || 0) * 100)}%`;
+          bar.style.background = (isOnline && state.timer.displayHex) ? state.timer.displayHex : '';
+        }
+        document.querySelectorAll('[data-tm-color]').forEach(btn => {
+          btn.classList.toggle('on', (btn.getAttribute('data-tm-color') || '').toLowerCase() === (state.timer.textColor || '').toLowerCase());
+        });
+        const cp = document.getElementById('tmCustomColor');
+        if (cp && state.timer.textColor) cp.value = state.timer.textColor;
       }
 
       // ===== 播控逻辑 =====
@@ -2749,6 +2986,16 @@
               <button type="button" id="btnTmSendMsg" class="tm-btn on">发送</button>
               <button type="button" id="btnTmClearMsg" class="tm-btn">清除</button>
             </div>
+
+            <div class="tm-colors-row">
+              <span style="font-size:11px;color:var(--text-dim);font-weight:700;">数字色:</span>
+              ${TIMER_COLOR_PRESETS.map(c => {
+                const on = (st.textColor || '').toLowerCase() === c.hex.toLowerCase();
+                const bg = c.hex || '#f8fafc';
+                return `<button type="button" class="tm-swatch ${on ? 'on' : ''}" data-tm-color="${c.hex}" style="background:${bg};" title="${esc(c.name)}"></button>`;
+              }).join('')}
+              <input type="color" id="tmCustomColor" class="tm-color-picker" value="${esc(st.textColor || '#38bdf8')}" title="自定义倒计时颜色" />
+            </div>
           </section>
         `;
       }
@@ -2793,6 +3040,7 @@
               </div>
               <div class="panel-scroll">${body}</div>
             </aside>
+            <div class="splitter-h" data-splitter="timer-h" title="上下拖动调整倒计时区大小"></div>
             ${timerPanelHtml()}
           </div>
         `;
@@ -2921,14 +3169,18 @@
                 const tm = getTimerMachine();
                 const isOn = !!(tm && tm.online);
                 const cls = ['timer-readout', 'mono'];
+                let inlineStyle = '';
                 if (!isOn || state.timer.status === 'stopped') cls.push('standby');
                 else if (state.timer.color === 'red') {
                   cls.push('red');
                   if (state.timer.isOvertime && state.timer.overtimeMode === 'blink') cls.push('blink');
+                } else if (state.timer.color === 'custom' && state.timer.displayHex) {
+                  inlineStyle = `color:${esc(state.timer.displayHex)};text-shadow:0 0 18px ${esc(state.timer.displayHex)}55;`;
                 } else if (state.timer.color === 'amber') cls.push('amber');
+                const barBg = (isOn && state.timer.displayHex) ? `background:${esc(state.timer.displayHex)};` : '';
                 return `
-                  <div id="cockpitTimerReadout" class="${cls.join(' ')}">${isOn ? esc(state.timer.formatted) : '00:00'}</div>
-                  <div class="progress-track" style="width:130px;height:3px;margin-top:2px;"><div id="cockpitTimerProgress" class="progress-fill" style="width:${Math.round((state.timer.progress || 0) * 100)}%;"></div></div>
+                  <div id="cockpitTimerReadout" class="${cls.join(' ')}" style="${inlineStyle}">${isOn ? esc(state.timer.formatted) : '00:00'}</div>
+                  <div class="progress-track" style="width:130px;height:3px;margin-top:2px;"><div id="cockpitTimerProgress" class="progress-fill" style="width:${Math.round((state.timer.progress || 0) * 100)}%;${barBg}"></div></div>
                   <div class="cockpit-kicker">${esc(timerLabel)}</div>
                 `;
               })()}
@@ -3039,21 +3291,26 @@
         const rightArea = `
           <div class="right-column">
             ${cockpitMeterHtml(bindings)}
-            <div class="panel-scroll">
-              <div class="grid-3">
-                ${visibleButtons.map(({ b, idx }) => cueCardHtml(b, idx)).join('')}
-                ${addTailCardHtml()}
+            <div class="splitter-h" data-splitter="cockpit-h" title="上下拖动调整仪表盘高度"></div>
+            <div class="cue-zone-box">
+              <div class="panel-scroll">
+                <div class="grid-3">
+                  ${visibleButtons.map(({ b, idx }) => cueCardHtml(b, idx)).join('')}
+                  ${addTailCardHtml()}
+                </div>
               </div>
             </div>
           </div>
         `;
         // 演出模式保留左侧栏（文件列表 + 演讲倒计时），仅锁定按钮编辑与拖拽
-        stage.innerHTML = `<div class="split-layout">${sidebarHtml()}${rightArea}</div>`;
+        stage.innerHTML = `<div class="split-layout">${sidebarHtml()}<div class="splitter-v" data-splitter="left-w" title="左右拖动调整左侧栏宽度"></div>${rightArea}</div>`;
       }
 
       function renderAll() {
         renderTopbar();
         renderStage();
+        applyLayoutAndZones();
+        renderZoneBorderControls();
       }
 
       // ===== 电脑管理弹窗（支持二次编辑改名 / 改 IP） =====
@@ -3571,7 +3828,97 @@
         r.readAsText(f, 'utf-8');
       });
 
+      // ===== 分区边框颜色 & 恢复默认分区大小 & 3 条拖拽分隔线 =====
+      document.getElementById('zoneBorderColorsBox').addEventListener('click', (e) => {
+        const dot = e.target.closest('[data-zone-key]');
+        if (!dot) return;
+        const key = dot.getAttribute('data-zone-key');
+        const hex = dot.getAttribute('data-zone-hex') || '';
+        state.zoneColors[key] = hex;
+        applyLayoutAndZones();
+        renderZoneBorderControls();
+        saveConfig();
+      });
+      document.getElementById('zoneBorderColorsBox').addEventListener('input', (e) => {
+        const key = e.target.getAttribute('data-zone-picker');
+        if (!key) return;
+        state.zoneColors[key] = e.target.value;
+        applyLayoutAndZones();
+        renderZoneBorderControls();
+        saveConfig();
+      });
+      document.getElementById('btnResetZoneColors').addEventListener('click', () => {
+        state.zoneColors = { ...DEFAULT_ZONE_COLORS };
+        applyLayoutAndZones();
+        renderZoneBorderControls();
+        saveConfig();
+        showToast('已恢复默认分区边框颜色', 'accent');
+      });
+      document.getElementById('btnResetLayout').addEventListener('click', () => {
+        state.layout = { ...DEFAULT_LAYOUT };
+        applyLayoutAndZones();
+        saveConfig();
+        showToast('已恢复默认分区大小', 'accent');
+      });
+
+      let activeSplitter = null;
+      function startSplitterDrag(kind, el, clientX, clientY) {
+        if (state.showMode || state.editLocked) return;
+        const splitBox = document.querySelector('.split-layout');
+        const leftCol = document.querySelector('.left-column');
+        const timerEl = document.querySelector('.timer-panel');
+        const cockpitEl = document.querySelector('.cockpit-meter');
+        activeSplitter = {
+          kind,
+          el,
+          startX: clientX,
+          startY: clientY,
+          startLeftW: leftCol ? leftCol.getBoundingClientRect().width : (state.layout.leftW || 300),
+          startTimerH: timerEl ? timerEl.getBoundingClientRect().height : (state.layout.timerH || 210),
+          startCockpitH: cockpitEl ? cockpitEl.getBoundingClientRect().height : (state.layout.cockpitH || 120),
+          maxLeftW: splitBox ? Math.max(320, Math.floor(splitBox.getBoundingClientRect().width * 0.52)) : 560,
+        };
+        el.classList.add('dragging');
+        document.body.style.userSelect = 'none';
+      }
+      function moveSplitterDrag(clientX, clientY) {
+        if (!activeSplitter) return;
+        if (activeSplitter.kind === 'left-w') {
+          const nw = Math.max(220, Math.min(activeSplitter.maxLeftW, Math.round(activeSplitter.startLeftW + (clientX - activeSplitter.startX))));
+          state.layout.leftW = nw;
+        } else if (activeSplitter.kind === 'timer-h') {
+          const nh = Math.max(155, Math.min(540, Math.round(activeSplitter.startTimerH - (clientY - activeSplitter.startY))));
+          state.layout.timerH = nh;
+        } else if (activeSplitter.kind === 'cockpit-h') {
+          const nh = Math.max(98, Math.min(300, Math.round(activeSplitter.startCockpitH + (clientY - activeSplitter.startY))));
+          state.layout.cockpitH = nh;
+        }
+        applyLayoutAndZones();
+      }
+      function endSplitterDrag() {
+        if (!activeSplitter) return;
+        activeSplitter.el.classList.remove('dragging');
+        activeSplitter = null;
+        document.body.style.userSelect = '';
+        saveConfig();
+      }
+      document.addEventListener('mousemove', (e) => { if (activeSplitter) moveSplitterDrag(e.clientX, e.clientY); });
+      document.addEventListener('mouseup', endSplitterDrag);
+      document.addEventListener('touchmove', (e) => {
+        if (activeSplitter && e.touches[0]) moveSplitterDrag(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      document.addEventListener('touchend', endSplitterDrag);
+
       const stageEl = document.getElementById('stage');
+      stageEl.addEventListener('mousedown', (e) => {
+        const sp = e.target.closest('[data-splitter]');
+        if (sp) { e.preventDefault(); startSplitterDrag(sp.getAttribute('data-splitter'), sp, e.clientX, e.clientY); }
+      });
+      stageEl.addEventListener('touchstart', (e) => {
+        const sp = e.target.closest('[data-splitter]');
+        if (sp && e.touches[0]) { startSplitterDrag(sp.getAttribute('data-splitter'), sp, e.touches[0].clientX, e.touches[0].clientY); }
+      }, { passive: true });
+
       stageEl.addEventListener('input', (e) => {
         if (e.target.id === 'treeSearchBox') {
           state.searchQuery = e.target.value;
@@ -3582,11 +3929,29 @@
           state.timerCustomMin = e.target.value;
         } else if (e.target.id === 'tmMsgInput') {
           state.timerMsgDraft = e.target.value;
+        } else if (e.target.id === 'tmCustomColor') {
+          const hex = e.target.value;
+          state.timer.textColor = hex;
+          state.timer.displayHex = hex;
+          if (state.timer.color !== 'red') state.timer.color = 'custom';
+          renderCockpitTimerOnly();
+          sendTimerCmd({ type: 'set_color', color: hex });
         }
       });
 
       stageEl.addEventListener('click', (e) => {
         // 左侧倒计时控台交互
+        const tmColorEl = e.target.closest('[data-tm-color]');
+        if (tmColorEl) {
+          const hex = tmColorEl.getAttribute('data-tm-color') || '';
+          state.timer.textColor = hex;
+          state.timer.displayHex = hex || '#f8fafc';
+          if (state.timer.color !== 'red') state.timer.color = hex ? 'custom' : 'normal';
+          renderCockpitTimerOnly();
+          sendTimerCmd({ type: 'set_color', color: hex });
+          return;
+        }
+
         const tmCmd = e.target.closest('[data-tm-cmd]')?.getAttribute('data-tm-cmd');
         if (tmCmd) { sendTimerCmd({ type: tmCmd }); return; }
 
