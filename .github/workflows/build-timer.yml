@@ -1,0 +1,204 @@
+name: Build StarOrbit Timer (Windows + Universal macOS)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - "starorbit_timer.py"
+      - ".github/workflows/build-timer.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-timer-windows:
+    name: Build StarOrbitTimer (Windows x64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install websockets pyinstaller pystray pillow
+
+      - name: Compile StarOrbitTimer.exe
+        run: |
+          python -m py_compile starorbit_timer.py
+          pyinstaller --noconfirm --clean --onefile --windowed --name StarOrbitTimer --collect-all websockets --collect-all pystray --hidden-import PIL starorbit_timer.py
+
+      - name: Package Windows bundle
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path timer_win_bundle | Out-Null
+          Copy-Item dist\StarOrbitTimer.exe timer_win_bundle\
+          @'
+          === 星轨演讲倒计时 (Windows 通用版) 使用说明 ===
+          1. 双击运行 StarOrbitTimer.exe（如弹出防火墙提示请点击「允许访问」）。
+          2. 程序会自动识别扩展屏并全屏置顶显示（右下角托盘图标右键可切换输出屏幕、复制本机 IP:8767、切换黑屏或退出）。
+          3. 在「星轨演示控制系统」主控网页顶栏点「+ 添加电脑」-> 选择「倒计时电脑 (8767)」-> 填入本机 IP 即可远程控制。
+          '@ | Out-File -FilePath timer_win_bundle\使用说明.txt -Encoding utf8
+
+      - name: Upload Windows Timer EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: StarOrbitTimer-Windows-x64-EXE
+          path: timer_win_bundle/
+          retention-days: 30
+
+  build-timer-mac-intel:
+    name: Build macOS Intel slice (10.13.6+)
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install python.org Python 3.11.9 (macOS 10.9+ compatible)
+        run: |
+          curl -fSL -o /tmp/python-3.11.9-macos11.pkg https://www.python.org/ftp/python/3.11.9/python-3.11.9-macos11.pkg
+          sudo installer -pkg /tmp/python-3.11.9-macos11.pkg -target /
+          /Library/Frameworks/Python.framework/Versions/3.11/bin/python3 -m venv .venv_tm
+          echo "VENV_PY=$PWD/.venv_tm/bin/python3" >> "$GITHUB_ENV"
+
+      - name: Compile StarOrbitTimer (x86_64 / 10.13+)
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "10.13"
+        run: |
+          "$VENV_PY" -m pip install --upgrade pip
+          "$VENV_PY" -m pip install websockets pyinstaller pyobjc-framework-Cocoa
+          "$VENV_PY" -m py_compile starorbit_timer.py
+          .venv_tm/bin/pyinstaller --noconfirm --clean --onefile --name StarOrbitTimer --collect-all websockets --hidden-import AppKit --hidden-import Foundation --hidden-import objc starorbit_timer.py
+          mkdir -p slice_x86_64
+          cp dist/StarOrbitTimer slice_x86_64/StarOrbitTimer-x86_64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: timer-slice-x86_64
+          path: slice_x86_64/
+          retention-days: 1
+
+  build-timer-mac-arm64:
+    name: Build macOS Apple Silicon slice (M芯片)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compile StarOrbitTimer (arm64 / 12+)
+        run: |
+          python3 -m pip install --upgrade pip
+          python3 -m pip install websockets pyinstaller pyobjc-framework-Cocoa
+          python3 -m py_compile starorbit_timer.py
+          pyinstaller --noconfirm --clean --onefile --name StarOrbitTimer --collect-all websockets --hidden-import AppKit --hidden-import Foundation --hidden-import objc starorbit_timer.py
+          mkdir -p slice_arm64
+          cp dist/StarOrbitTimer slice_arm64/StarOrbitTimer-arm64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: timer-slice-arm64
+          path: slice_arm64/
+          retention-days: 1
+
+  package-timer-mac-universal:
+    name: Assemble StarOrbitTimer Universal macOS PKG
+    needs: [build-timer-mac-intel, build-timer-mac-arm64]
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: timer-slice-x86_64
+          path: slices/
+      - uses: actions/download-artifact@v4
+        with:
+          name: timer-slice-arm64
+          path: slices/
+
+      - name: Build single Universal macOS PKG (10.13.6+ Intel & Apple Silicon)
+        run: |
+          chmod +x slices/StarOrbitTimer-x86_64 slices/StarOrbitTimer-arm64
+          STAGE="$PWD/pkg_stage"
+          SCRIPTS="$PWD/pkg_scripts"
+          mkdir -p "$STAGE" "$SCRIPTS"
+
+          make_app() {
+            local BIN="$1"
+            local OUT_APP="$2"
+            local MIN_VER="$3"
+            mkdir -p "$OUT_APP/Contents/MacOS" "$OUT_APP/Contents/Resources"
+            cp "$BIN" "$OUT_APP/Contents/MacOS/StarOrbitTimer"
+            chmod +x "$OUT_APP/Contents/MacOS/StarOrbitTimer"
+            cat > "$OUT_APP/Contents/Info.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
+            <key>CFBundleDisplayName</key><string>StarOrbitTimer</string>
+            <key>CFBundleExecutable</key><string>StarOrbitTimer</string>
+            <key>CFBundleIdentifier</key><string>com.starorbit.timer</string>
+            <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+            <key>CFBundleName</key><string>StarOrbitTimer</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>1.0.0</string>
+            <key>CFBundleVersion</key><string>1.0.0</string>
+            <key>LSMinimumSystemVersion</key><string>${MIN_VER}</string>
+            <key>LSUIElement</key><true/>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict>
+          </plist>
+          PLIST
+            codesign --force --deep --sign - "$OUT_APP"
+          }
+
+          make_app slices/StarOrbitTimer-x86_64 "$STAGE/StarOrbitTimer-x86_64.app" "10.13"
+          make_app slices/StarOrbitTimer-arm64 "$STAGE/StarOrbitTimer-arm64.app" "12.0"
+
+          cat > "$SCRIPTS/postinstall" <<'POST'
+          #!/bin/bash
+          set -e
+          ARCH="$(uname -m)"
+          SRC="/Library/Application Support/StarOrbitTimerStage/StarOrbitTimer-x86_64.app"
+          if [ "$ARCH" = "arm64" ]; then
+            SRC="/Library/Application Support/StarOrbitTimerStage/StarOrbitTimer-arm64.app"
+          fi
+          rm -rf "/Applications/StarOrbitTimer.app"
+          cp -R "$SRC" "/Applications/StarOrbitTimer.app"
+          rm -rf "/Library/Application Support/StarOrbitTimerStage"
+          exit 0
+          POST
+          chmod +x "$SCRIPTS/postinstall"
+
+          pkgbuild \
+            --root "$STAGE" \
+            --scripts "$SCRIPTS" \
+            --identifier "com.starorbit.timer.universal" \
+            --version "1.0.0" \
+            --install-location "/Library/Application Support/StarOrbitTimerStage" \
+            StarOrbitTimer-component.pkg
+
+          productbuild --package StarOrbitTimer-component.pkg StarOrbitTimer-macOS-Universal.pkg
+
+          mkdir -p timer_mac_bundle
+          cp StarOrbitTimer-macOS-Universal.pkg timer_mac_bundle/
+          cat > timer_mac_bundle/使用说明.txt <<'GUIDE'
+          === 星轨演讲倒计时 (macOS 全系列通用版 · 支持 Intel 10.13.6+ 与 M 芯片) ===
+          1. 右键点击 StarOrbitTimer-macOS-Universal.pkg -> 选择「打开」完成安装（安装程序会自动识别你的芯片并安装对应原生版本）。
+          2. 在「应用程序」中双击 StarOrbitTimer 启动，顶部菜单栏右侧会出现「⏱ 倒计时」，扩展屏自动全屏置顶显示。
+          3. 点击菜单栏「⏱ 倒计时」可切换输出屏幕、复制本机 IP:8767、切换纯黑待机或退出。
+          4. 在「星轨演示控制系统」主控网页顶栏点「+ 添加电脑」-> 选择「倒计时电脑 (8767)」-> 填入本机 IP 即可远程控制。
+          GUIDE
+          ls -lh timer_mac_bundle/
+
+      - name: Upload Universal macOS Timer PKG
+        uses: actions/upload-artifact@v4
+        with:
+          name: StarOrbitTimer-macOS-Universal-PKG
+          path: timer_mac_bundle/
+          retention-days: 30

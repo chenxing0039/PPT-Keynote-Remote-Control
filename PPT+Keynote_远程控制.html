@@ -428,10 +428,90 @@
       flex: 1;
       min-height: 0;
       display: grid;
-      grid-template-columns: 274px 1fr;
+      grid-template-columns: 280px 1fr;
       gap: 16px;
       align-items: stretch;
     }
+    .left-column {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .left-files-panel {
+      flex: 1 1 auto;
+      min-height: 150px;
+    }
+    .timer-panel {
+      flex: 0 0 auto;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-panel);
+      border-radius: 14px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    .tm-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .tm-grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .tm-grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+    .tm-row { display: flex; align-items: center; gap: 5px; }
+    .tm-btn {
+      height: 28px;
+      padding: 0 6px;
+      border-radius: 7px;
+      font-size: 11.5px;
+      font-weight: 700;
+      background: var(--bg-inset);
+      border: 1px solid var(--border-soft);
+      color: var(--text-main);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: all 0.14s;
+      white-space: nowrap;
+    }
+    .tm-btn:hover { border-color: var(--border-strong); background: rgba(255, 255, 255, 0.06); }
+    .tm-btn.start { background: var(--live-grad); border-color: transparent; color: #fff; }
+    .tm-btn.stop { background: var(--danger-soft); border-color: rgba(244, 63, 94, 0.45); color: var(--danger); }
+    .tm-btn.on { background: var(--accent-soft); border-color: var(--border-strong); color: var(--accent); }
+    .tm-input {
+      height: 28px;
+      min-width: 0;
+      flex: 1;
+      padding: 0 8px;
+      border-radius: 7px;
+      background: var(--bg-inset);
+      border: 1px solid var(--border-soft);
+      font-size: 11.5px;
+      outline: none;
+    }
+    .tm-input:focus { border-color: var(--border-strong); }
+    @keyframes timerGentleBlink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.36; }
+    }
+    .timer-readout {
+      font-size: 38px;
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: 0.5px;
+      color: var(--text-main);
+    }
+    .timer-readout.standby { color: rgba(148, 163, 184, 0.45); }
+    .timer-readout.amber { color: #f59e0b; text-shadow: 0 0 18px rgba(245, 158, 11, 0.3); }
+    .timer-readout.red { color: #f43f5e; text-shadow: 0 0 18px rgba(244, 63, 94, 0.35); }
+    .timer-readout.blink { animation: timerGentleBlink 2.5s ease-in-out infinite; }
     .standard-layout {
       flex: 1;
       min-height: 0;
@@ -1387,9 +1467,13 @@
       <div class="modal-body">
         <div>
           <div class="field-label" data-i18n="addComputerTip">输入电脑显示的 IP 地址（如 192.168.1.50）</div>
-          <div style="display:flex;gap:8px;">
+          <div style="display:flex;gap:8px;margin-bottom:8px;">
+            <select id="inputMachineRole" class="field-select" style="max-width:155px;">
+              <option value="ppt">演示电脑 (8765)</option>
+              <option value="timer">倒计时电脑 (8767)</option>
+            </select>
             <input type="text" id="inputMachineAddr" class="field-input mono" placeholder="192.168.1.50" />
-            <input type="text" id="inputMachineName" class="field-input" style="max-width:155px;" data-i18n-ph="computerNamePh" placeholder="名称（如 主屏PC）" />
+            <input type="text" id="inputMachineName" class="field-input" style="max-width:130px;" data-i18n-ph="computerNamePh" placeholder="名称（如 主屏PC）" />
           </div>
         </div>
         <button type="button" id="btnConfirmAddMachine" class="top-btn accent" style="padding:10px;justify-content:center;" data-i18n="confirmAdd">确认添加并连接</button>
@@ -1415,6 +1499,10 @@
         <div>
           <div class="field-label" data-i18n="displayName">显示名称</div>
           <input type="text" id="inputChannelName" class="field-input" maxlength="20" data-i18n-ph="displayNamePh" placeholder="输入节目或嘉宾名称" />
+        </div>
+        <div id="channelTimerField" class="hidden">
+          <div class="field-label">绑定倒计时（分钟，全屏放映时自动载入待命，留空不绑定）</div>
+          <input type="number" id="inputChannelTimerMin" class="field-input mono" min="0" max="600" placeholder="例如：20" />
         </div>
         <div>
           <div class="field-label" data-i18n="boundFiles">已绑定文件（从左侧文件列表拖入可继续追加）</div>
@@ -2008,15 +2096,14 @@
         },
       };
 
+      const TIMER_PORT = 8767;
       const state = {
         defaultPort: DEFAULT_PORT,
         theme: 'blue',       // blue(极光蓝) | gold(流光金) | red(熔岩红) | obsidian(曜石黑)
         lang: 'zh-CN',       // zh-CN | zh-TW | en | ja | ko
-        view: 'grid',        // grid | monitor | standard
-        font: 'md',          // sm | md | lg
-        showMode: false,     // false=编辑模式 | true=演出模式
+        font: 'md',
+        showMode: false,     // false=编辑模式 | true=演出模式（保留左侧栏，锁定按钮编辑与拖拽）
         syncFlip: true,
-        kbNav: true,
         editLocked: false,
         searchQuery: '',
         machines: [],
@@ -2025,6 +2112,18 @@
         pageControlTargetIndex: -1,
         editingChannelId: null,
         editingMachineId: null,
+        timer: {
+          formatted: '00:00',
+          status: 'stopped',
+          color: 'normal',
+          overtimeMode: 'countup',
+          isOvertime: false,
+          progress: 0,
+          message: '',
+          visible: true,
+        },
+        timerCustomMin: '15',
+        timerMsgDraft: '',
       };
 
       const sockets = new Map();
@@ -2063,6 +2162,14 @@
         return m ? m[1].toUpperCase().slice(0, 4) : 'PPT';
       }
       function getMachine(id) { return state.machines.find(m => m.id === id); }
+      function getPptMachines() { return state.machines.filter(m => m.role !== 'timer'); }
+      function getTimerMachine() { return state.machines.find(m => m.role === 'timer') || null; }
+      function sendTimerCmd(payload) {
+        const tm = getTimerMachine();
+        if (!tm) { showToast('请先在顶栏添加倒计时电脑', 'warn'); return false; }
+        if (!sendToMachine(tm.id, payload)) { showToast('倒计时电脑未在线', 'danger'); return false; }
+        return true;
+      }
       function getButton(id) { return state.buttons.find(b => b.id === id); }
 
       let toastTimer = null;
@@ -2078,7 +2185,7 @@
       }
 
       function defaultButtons() {
-        return Array.from({ length: 6 }, (_, i) => ({ id: `btn_${i + 1}`, name: '', bindings: [] }));
+        return Array.from({ length: 6 }, (_, i) => ({ id: `btn_${i + 1}`, name: '', timerMinutes: 0, bindings: [] }));
       }
 
       // ===== 配置读写与局域网多端同步 =====
@@ -2087,13 +2194,10 @@
           defaultPort: state.defaultPort,
           theme: state.theme,
           lang: state.lang,
-          view: state.view,
-          font: state.font,
           syncFlip: state.syncFlip,
-          kbNav: state.kbNav,
           buttons: state.buttons,
           manualMachines: state.machines.map(m => ({
-            id: m.id, name: m.name, ip: m.ip, port: m.port || DEFAULT_PORT, os: m.os, software: m.software,
+            id: m.id, name: m.name, ip: m.ip, port: m.port || (m.role === 'timer' ? TIMER_PORT : DEFAULT_PORT), role: m.role || 'ppt', os: m.os, software: m.software,
           })),
         };
       }
@@ -2104,28 +2208,29 @@
         const rawTheme = themeMap[parsed.theme] || parsed.theme;
         if (['blue', 'gold', 'red', 'obsidian'].includes(rawTheme)) state.theme = rawTheme;
         if (['zh-CN', 'zh-TW', 'en', 'ja', 'ko'].includes(parsed.lang)) state.lang = parsed.lang;
-        if (['grid', 'monitor', 'standard'].includes(parsed.view)) state.view = parsed.view;
-        if (['sm', 'md', 'lg'].includes(parsed.font)) state.font = parsed.font;
         if (typeof parsed.syncFlip === 'boolean') state.syncFlip = parsed.syncFlip;
-        if (typeof parsed.kbNav === 'boolean') state.kbNav = parsed.kbNav;
         if (Array.isArray(parsed.buttons) && parsed.buttons.length) {
           state.buttons = parsed.buttons.map((b, idx) => ({
             id: b.id || `btn_${idx + 1}`,
             name: b.name || '',
+            timerMinutes: Number(b.timerMinutes || 0),
             bindings: Array.isArray(b.bindings) ? b.bindings : [],
           }));
         }
         if (Array.isArray(parsed.manualMachines)) {
           for (const mm of parsed.manualMachines) {
             if (!mm || !mm.ip) continue;
-            if (!state.machines.some(x => x.ip === mm.ip && Number(x.port) === Number(mm.port || DEFAULT_PORT))) {
+            const role = mm.role === 'timer' || Number(mm.port) === TIMER_PORT ? 'timer' : 'ppt';
+            const port = Number(mm.port) || (role === 'timer' ? TIMER_PORT : DEFAULT_PORT);
+            if (!state.machines.some(x => x.ip === mm.ip && Number(x.port) === port)) {
               state.machines.push({
-                id: mm.id || `m_${mm.ip.replace(/[^0-9a-z]/gi, '_')}`,
-                name: mm.name || mm.ip,
+                id: mm.id || `m_${role}_${mm.ip.replace(/[^0-9a-z]/gi, '_')}_${port}`,
+                name: mm.name || (role === 'timer' ? '倒计时' : mm.ip),
                 ip: mm.ip,
-                port: Number(mm.port) || DEFAULT_PORT,
+                port,
+                role,
                 os: mm.os || 'macOS',
-                software: mm.software || 'PPT / Keynote',
+                software: mm.software || (role === 'timer' ? 'StarOrbit Timer' : 'PPT / Keynote'),
                 online: false,
                 folders: [],
                 reconnectTimer: null,
@@ -2295,8 +2400,24 @@
 
       function handleIncoming(m, msg) {
         m.online = true;
+        if (msg.type === 'timer_state') {
+          m.role = 'timer';
+          state.timer = {
+            formatted: msg.formatted || '00:00',
+            status: msg.status || 'stopped',
+            color: msg.color || 'normal',
+            overtimeMode: msg.overtime_mode || 'countup',
+            isOvertime: !!msg.is_overtime,
+            progress: Number(msg.progress || 0),
+            message: msg.message || '',
+            visible: msg.visible !== false,
+          };
+          renderCockpitTimerOnly();
+          return;
+        }
         if (msg.type === 'register_machine' || msg.type === 'pong') {
           const info = msg.machine || msg;
+          if (info.role === 'timer') m.role = 'timer';
           if (info.name && (!m.name || m.name === m.ip)) {
             m.name = String(info.hostname || info.name).replace(/\s*\(\d+\.\d+\.\d+\.\d+\)\s*$/, '').trim() || m.ip;
             saveConfig();
@@ -2352,6 +2473,23 @@
         }
       }
 
+      function renderCockpitTimerOnly() {
+        const el = document.getElementById('cockpitTimerReadout');
+        if (!el) { renderAll(); return; }
+        const tm = getTimerMachine();
+        const isOnline = !!(tm && tm.online);
+        el.textContent = isOnline ? state.timer.formatted : '00:00';
+        const cls = ['timer-readout', 'mono'];
+        if (!isOnline || state.timer.status === 'stopped') cls.push('standby');
+        else if (state.timer.color === 'red') {
+          cls.push('red');
+          if (state.timer.isOvertime && state.timer.overtimeMode === 'blink') cls.push('blink');
+        } else if (state.timer.color === 'amber') cls.push('amber');
+        el.className = cls.join(' ');
+        const bar = document.getElementById('cockpitTimerProgress');
+        if (bar) bar.style.width = `${Math.round((state.timer.progress || 0) * 100)}%`;
+      }
+
       // ===== 播控逻辑 =====
       function getCurrentBindings() {
         if (state.activeTarget.mode === 'button') {
@@ -2396,6 +2534,14 @@
           showToast(`${t('openFile')} (${sent})`, 'accent');
         } else if (action === 'play') {
           targets.forEach(b => { b.isOpen = true; b.isPlaying = true; });
+          // 若当前按钮绑定了倒计时时长，全屏时自动载入待命（不自动开始计时）
+          if (state.activeTarget.mode === 'button') {
+            const activeBtn = getButton(state.activeTarget.buttonId);
+            const tm = getTimerMachine();
+            if (activeBtn && activeBtn.timerMinutes > 0 && tm && tm.online) {
+              sendToMachine(tm.id, { type: 'set_duration', minutes: activeBtn.timerMinutes });
+            }
+          }
           showToast(`${t('fullscreenPlay')} (${sent})`, 'live');
         } else if (action === 'exit') {
           targets.forEach(b => { b.isPlaying = false; });
@@ -2461,8 +2607,9 @@
         txt.textContent = onlineCount > 0 ? t('nOnline', { n: onlineCount }) : t('noOnline');
 
         document.getElementById('machineStrip').innerHTML = state.machines.map(m => `
-          <button type="button" class="machine-chip ${m.online ? 'online' : ''}" data-open-machines="1" title="${esc(m.ip)}">
+          <button type="button" class="machine-chip ${m.online ? 'online' : ''}" data-open-machines="1" title="${esc(m.ip)}:${m.port || DEFAULT_PORT}">
             <span class="chip-dot"></span>
+            ${m.role === 'timer' ? `<svg class="ico" style="width:13px;height:13px;color:var(--accent);" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>` : ''}
             <span>${esc(m.name)}</span>
           </button>
         `).join('');
@@ -2548,11 +2695,70 @@
         return html;
       }
 
+      function timerPanelHtml() {
+        const tm = getTimerMachine();
+        if (!tm) {
+          return `
+            <section class="timer-panel" style="padding:9px 12px;">
+              <div class="tm-head">
+                <span style="display:flex;align-items:center;gap:6px;color:var(--text-dim);">
+                  <svg class="ico" style="width:14px;height:14px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+                  <span>演讲倒计时</span>
+                </span>
+                <button type="button" data-open-machines="1" class="mini-btn accent">+ 添加倒计时</button>
+              </div>
+            </section>
+          `;
+        }
+        const st = state.timer;
+        return `
+          <section class="timer-panel">
+            <div class="tm-head">
+              <span style="display:flex;align-items:center;gap:6px;">
+                <span style="width:7px;height:7px;border-radius:50%;background:${tm.online ? 'var(--live-bright)' : '#64748b'};"></span>
+                <span>演讲倒计时</span>
+              </span>
+              <div style="display:flex;gap:4px;">
+                <button type="button" data-tm-mode="${st.overtimeMode === 'countup' ? 'blink' : 'countup'}" class="mini-btn" title="切换超时模式">${st.overtimeMode === 'countup' ? '超时续计' : '00:00微闪'}</button>
+                <button type="button" data-tm-vis="${st.visible ? '0' : '1'}" class="mini-btn ${st.visible ? 'accent' : ''}" title="切换大屏显示/黑屏">${st.visible ? '大屏:开' : '大屏:黑'}</button>
+              </div>
+            </div>
+
+            <div class="tm-grid3">
+              <button type="button" data-tm-cmd="start" class="tm-btn start">▶ 开始</button>
+              <button type="button" data-tm-cmd="pause" class="tm-btn">⏸ 暂停</button>
+              <button type="button" data-tm-cmd="stop" class="tm-btn stop">⏹ 停止</button>
+            </div>
+
+            <div class="tm-grid4">
+              <button type="button" data-tm-min="5" class="tm-btn">5分</button>
+              <button type="button" data-tm-min="10" class="tm-btn">10分</button>
+              <button type="button" data-tm-min="20" class="tm-btn">20分</button>
+              <button type="button" data-tm-min="30" class="tm-btn">30分</button>
+            </div>
+
+            <div class="tm-row">
+              <input type="number" id="tmCustomMin" class="tm-input mono" min="1" max="600" value="${esc(state.timerCustomMin)}" placeholder="分钟" />
+              <button type="button" id="btnTmSetCustom" class="tm-btn on">设定</button>
+              <button type="button" data-tm-adj="-60" class="tm-btn">-1分</button>
+              <button type="button" data-tm-adj="60" class="tm-btn">+1分</button>
+            </div>
+
+            <div class="tm-row">
+              <input type="text" id="tmMsgInput" class="tm-input" value="${esc(state.timerMsgDraft)}" placeholder="大屏临时消息..." />
+              <button type="button" id="btnTmSendMsg" class="tm-btn on">发送</button>
+              <button type="button" id="btnTmClearMsg" class="tm-btn">清除</button>
+            </div>
+          </section>
+        `;
+      }
+
       function sidebarHtml() {
         const q = (state.searchQuery || '').trim().toLowerCase();
-        const body = !state.machines.length
-          ? `<div style="text-align:center;color:var(--text-dim);padding:34px 8px;font-size:12px;line-height:1.6;">${esc(t('noComputersSide'))}</div>`
-          : state.machines.map(m => {
+        const pptMachines = getPptMachines();
+        const body = !pptMachines.length
+          ? `<div style="text-align:center;color:var(--text-dim);padding:26px 8px;font-size:12px;line-height:1.6;">${esc(t('noComputersSide'))}</div>`
+          : pptMachines.map(m => {
               const tree = renderNodesHtml(m, m.folders, 0, q, '');
               return `
                 <div class="side-machine-box" data-drop-machine="${esc(m.id)}" data-drop-subfolder="">
@@ -2569,23 +2775,26 @@
             }).join('');
 
         return `
-          <aside class="panel-box">
-            <div class="section-head">
-              <span style="display:flex;align-items:center;gap:7px;">
-                <svg class="ico" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-                <span>${esc(t('fileList'))}</span>
-              </span>
-              <button type="button" id="btnRefreshFiles" class="mini-btn">
-                <svg class="ico" style="width:12px;height:12px;" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-                <span>${esc(t('refresh'))}</span>
-              </button>
-            </div>
-            <div class="search-wrap">
-              <svg class="ico" style="width:14px;height:14px;" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-              <input type="text" id="treeSearchBox" class="side-search" value="${esc(state.searchQuery)}" placeholder="${esc(t('searchPh'))}" />
-            </div>
-            <div class="panel-scroll">${body}</div>
-          </aside>
+          <div class="left-column">
+            <aside class="panel-box left-files-panel">
+              <div class="section-head">
+                <span style="display:flex;align-items:center;gap:7px;">
+                  <svg class="ico" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                  <span>${esc(t('fileList'))}</span>
+                </span>
+                <button type="button" id="btnRefreshFiles" class="mini-btn">
+                  <svg class="ico" style="width:12px;height:12px;" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                  <span>${esc(t('refresh'))}</span>
+                </button>
+              </div>
+              <div class="search-wrap">
+                <svg class="ico" style="width:14px;height:14px;" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="text" id="treeSearchBox" class="side-search" value="${esc(state.searchQuery)}" placeholder="${esc(t('searchPh'))}" />
+              </div>
+              <div class="panel-scroll">${body}</div>
+            </aside>
+            ${timerPanelHtml()}
+          </div>
         `;
       }
 
@@ -2708,8 +2917,21 @@
             </div>
 
             <div class="cockpit-right">
-              <div class="timer-standby mono">00:00</div>
-              <div class="cockpit-kicker">${esc(timerLabel)}</div>
+              ${(() => {
+                const tm = getTimerMachine();
+                const isOn = !!(tm && tm.online);
+                const cls = ['timer-readout', 'mono'];
+                if (!isOn || state.timer.status === 'stopped') cls.push('standby');
+                else if (state.timer.color === 'red') {
+                  cls.push('red');
+                  if (state.timer.isOvertime && state.timer.overtimeMode === 'blink') cls.push('blink');
+                } else if (state.timer.color === 'amber') cls.push('amber');
+                return `
+                  <div id="cockpitTimerReadout" class="${cls.join(' ')}">${isOn ? esc(state.timer.formatted) : '00:00'}</div>
+                  <div class="progress-track" style="width:130px;height:3px;margin-top:2px;"><div id="cockpitTimerProgress" class="progress-fill" style="width:${Math.round((state.timer.progress || 0) * 100)}%;"></div></div>
+                  <div class="cockpit-kicker">${esc(timerLabel)}</div>
+                `;
+              })()}
             </div>
           </section>
         `;
@@ -2720,6 +2942,7 @@
         const sel = state.activeTarget.mode === 'button' && state.activeTarget.buttonId === btn.id;
         const live = btn.bindings.some(b => b.isPlaying);
         const first = btn.bindings[0];
+        const locked = state.showMode || state.editLocked;
 
         if (!first) {
           return `
@@ -2729,7 +2952,7 @@
                   <span class="card-num mono">${code}</span>
                   <span class="card-title truncate" style="color:var(--text-dim);">${esc(btn.name || t('unbound'))}</span>
                 </div>
-                ${state.editLocked ? '' : `<button type="button" class="mini-btn" data-edit-btn="${esc(btn.id)}">${esc(t('edit'))}</button>`}
+                ${locked ? '' : `<button type="button" class="mini-btn" data-edit-btn="${esc(btn.id)}">${esc(t('edit'))}</button>`}
               </div>
               <div class="empty-slot-box">
                 <svg class="ico" style="width:20px;height:20px;opacity:0.55;" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
@@ -2788,8 +3011,9 @@
                 <span class="card-title truncate">${esc(displayTitle)}</span>
               </div>
               <div class="card-top-right">
+                ${btn.timerMinutes > 0 ? `<span class="mini-btn accent mono">⏱${btn.timerMinutes}m</span>` : ''}
                 ${live ? `<span class="live-badge">${esc(t('onAir'))}</span>` : (btn.bindings.length > 1 ? `<span class="mini-btn">${esc(t('filesCount', { n: btn.bindings.length }))}</span>` : '')}
-                ${state.editLocked ? '' : `<button type="button" class="mini-btn" data-edit-btn="${esc(btn.id)}">${esc(t('edit'))}</button>`}
+                ${locked ? '' : `<button type="button" class="mini-btn" data-edit-btn="${esc(btn.id)}">${esc(t('edit'))}</button>`}
               </div>
             </div>
             ${thumbBody}
@@ -2823,9 +3047,8 @@
             </div>
           </div>
         `;
-        stage.innerHTML = state.showMode
-          ? rightArea
-          : `<div class="split-layout">${sidebarHtml()}${rightArea}</div>`;
+        // 演出模式保留左侧栏（文件列表 + 演讲倒计时），仅锁定按钮编辑与拖拽
+        stage.innerHTML = `<div class="split-layout">${sidebarHtml()}${rightArea}</div>`;
       }
 
       function renderAll() {
@@ -2878,25 +3101,50 @@
       }
 
       function addMachineFromModal() {
+        const role = document.getElementById('inputMachineRole')?.value === 'timer' ? 'timer' : 'ppt';
         const raw = (document.getElementById('inputMachineAddr').value || '').trim();
         const customName = (document.getElementById('inputMachineName').value || '').trim();
         const m = raw.match(/(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{2,5}))?/);
         if (!m) { showToast('IP格式不对', 'warn'); return; }
         const ip = m[1];
-        const port = Number(m[2]) || DEFAULT_PORT;
-        let existing = state.machines.find(x => x.ip === ip && Number(x.port) === port);
-        if (existing) {
-          if (customName) existing.name = customName;
-          connectMachine(existing);
+        const port = Number(m[2]) || (role === 'timer' ? TIMER_PORT : DEFAULT_PORT);
+
+        // 倒计时电脑只保留 1 台：若重新添加倒计时电脑则更新或替换旧的
+        if (role === 'timer') {
+          const oldTimer = getTimerMachine();
+          if (oldTimer) {
+            const oldWs = sockets.get(oldTimer.id);
+            if (oldWs) { try { oldWs.close(); } catch (_) {} sockets.delete(oldTimer.id); }
+            oldTimer.ip = ip;
+            oldTimer.port = port;
+            oldTimer.name = customName || '倒计时';
+            oldTimer.online = false;
+            connectMachine(oldTimer);
+          } else {
+            const item = {
+              id: `m_timer_${ip.replace(/\./g, '_')}_${port}`,
+              name: customName || '倒计时',
+              ip, port, role: 'timer', os: 'macOS', software: 'StarOrbit Timer',
+              online: false, folders: [], reconnectTimer: null,
+            };
+            state.machines.push(item);
+            connectMachine(item);
+          }
         } else {
-          const item = {
-            id: `m_${ip.replace(/\./g, '_')}_${port}`,
-            name: customName || ip,
-            ip, port, os: 'macOS', software: 'PPT / Keynote',
-            online: false, folders: [], reconnectTimer: null,
-          };
-          state.machines.push(item);
-          connectMachine(item);
+          let existing = state.machines.find(x => x.ip === ip && Number(x.port) === port);
+          if (existing) {
+            if (customName) existing.name = customName;
+            connectMachine(existing);
+          } else {
+            const item = {
+              id: `m_ppt_${ip.replace(/\./g, '_')}_${port}`,
+              name: customName || ip,
+              ip, port, role: 'ppt', os: 'macOS', software: 'PPT / Keynote',
+              online: false, folders: [], reconnectTimer: null,
+            };
+            state.machines.push(item);
+            connectMachine(item);
+          }
         }
         document.getElementById('inputMachineAddr').value = '';
         document.getElementById('inputMachineName').value = '';
@@ -2907,13 +3155,22 @@
 
       // ===== 卡片编辑弹窗 =====
       function openChannelModal(btnId) {
-        if (state.editLocked) { showToast(t('lockLayout'), 'warn'); return; }
+        if (state.showMode || state.editLocked) { showToast('当前已锁定编辑', 'warn'); return; }
         const btn = getButton(btnId);
         if (!btn) return;
         state.editingChannelId = btnId;
         const idx = state.buttons.indexOf(btn);
         document.getElementById('channelModalTitle').textContent = `${t('edit')} #${pad2(idx + 1)}`;
         document.getElementById('inputChannelName').value = btn.name || '';
+        const tmField = document.getElementById('channelTimerField');
+        const tmInput = document.getElementById('inputChannelTimerMin');
+        if (getTimerMachine()) {
+          tmField.classList.remove('hidden');
+          tmInput.value = btn.timerMinutes > 0 ? String(btn.timerMinutes) : '';
+        } else {
+          tmField.classList.add('hidden');
+          tmInput.value = '';
+        }
         renderChannelBindingList(btn);
         document.getElementById('channelModal').classList.remove('hidden');
       }
@@ -3259,6 +3516,8 @@
         const btn = getButton(state.editingChannelId);
         if (btn) {
           btn.name = (document.getElementById('inputChannelName').value || '').trim();
+          const tmVal = parseInt(document.getElementById('inputChannelTimerMin')?.value || '0', 10);
+          btn.timerMinutes = tmVal > 0 ? tmVal : 0;
           saveConfig(); renderAll();
         }
         document.getElementById('channelModal').classList.add('hidden');
@@ -3319,17 +3578,73 @@
           renderStage();
           const box = document.getElementById('treeSearchBox');
           if (box) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
+        } else if (e.target.id === 'tmCustomMin') {
+          state.timerCustomMin = e.target.value;
+        } else if (e.target.id === 'tmMsgInput') {
+          state.timerMsgDraft = e.target.value;
         }
       });
 
       stageEl.addEventListener('click', (e) => {
+        // 左侧倒计时控台交互
+        const tmCmd = e.target.closest('[data-tm-cmd]')?.getAttribute('data-tm-cmd');
+        if (tmCmd) { sendTimerCmd({ type: tmCmd }); return; }
+
+        const tmMin = e.target.closest('[data-tm-min]')?.getAttribute('data-tm-min');
+        if (tmMin) {
+          const mins = Number(tmMin);
+          if (mins > 0) sendTimerCmd({ type: 'set_duration', minutes: mins });
+          return;
+        }
+
+        const tmAdj = e.target.closest('[data-tm-adj]')?.getAttribute('data-tm-adj');
+        if (tmAdj) { sendTimerCmd({ type: 'adjust', delta_sec: Number(tmAdj) }); return; }
+
+        const tmMode = e.target.closest('[data-tm-mode]')?.getAttribute('data-tm-mode');
+        if (tmMode) {
+          state.timer.overtimeMode = tmMode;
+          sendTimerCmd({ type: 'set_overtime_mode', mode: tmMode });
+          renderStage();
+          return;
+        }
+
+        const tmVis = e.target.closest('[data-tm-vis]')?.getAttribute('data-tm-vis');
+        if (tmVis !== null && tmVis !== undefined) {
+          const vis = tmVis === '1';
+          state.timer.visible = vis;
+          sendTimerCmd({ type: 'set_visible', visible: vis });
+          renderStage();
+          return;
+        }
+
+        if (e.target.closest('#btnTmSetCustom')) {
+          const mins = Number(document.getElementById('tmCustomMin')?.value || state.timerCustomMin || 0);
+          if (mins > 0) sendTimerCmd({ type: 'set_duration', minutes: mins });
+          return;
+        }
+        if (e.target.closest('#btnTmSendMsg')) {
+          const txt = (document.getElementById('tmMsgInput')?.value || state.timerMsgDraft || '').trim();
+          sendTimerCmd({ type: 'set_message', text: txt });
+          showToast(txt ? '已发送大屏提示' : '已清除大屏提示', 'live');
+          return;
+        }
+        if (e.target.closest('#btnTmClearMsg')) {
+          state.timerMsgDraft = '';
+          const inp = document.getElementById('tmMsgInput');
+          if (inp) inp.value = '';
+          sendTimerCmd({ type: 'clear_message' });
+          showToast('已清除大屏提示', 'accent');
+          return;
+        }
+
         if (e.target.closest('#btnRefreshFiles')) {
-          state.machines.forEach(m => sendToMachine(m.id, { type: 'list_files' }));
+          getPptMachines().forEach(m => sendToMachine(m.id, { type: 'list_files' }));
           showToast(t('refresh'), 'accent');
           return;
         }
         if (e.target.closest('#btnAddNewChannel')) {
-          state.buttons.push({ id: `btn_${Date.now()}`, name: '', bindings: [] });
+          if (state.showMode || state.editLocked) return;
+          state.buttons.push({ id: `btn_${Date.now()}`, name: '', timerMinutes: 0, bindings: [] });
           saveConfig(); renderAll();
           return;
         }
@@ -3401,7 +3716,7 @@
       stageEl.addEventListener('dragover', (e) => {
         const btnCard = e.target.closest('[data-drop-btn]');
         const dropTarget = e.target.closest('[data-drop-machine]');
-        if (btnCard && draggingFilePayload && !state.editLocked) {
+        if (btnCard && draggingFilePayload && !state.showMode && !state.editLocked) {
           e.preventDefault();
           btnCard.classList.add('drag-over');
         } else if (dropTarget && e.dataTransfer?.types && Array.from(e.dataTransfer.types).includes('Files')) {
@@ -3423,7 +3738,7 @@
 
         if (btnCard && draggingFilePayload) {
           e.preventDefault();
-          if (state.editLocked) { showToast(t('lockLayout'), 'warn'); return; }
+          if (state.showMode || state.editLocked) { showToast('当前已锁定编辑', 'warn'); return; }
           const btn = getButton(btnCard.getAttribute('data-drop-btn'));
           if (btn) {
             const f = draggingFilePayload;
