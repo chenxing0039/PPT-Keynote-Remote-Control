@@ -642,6 +642,49 @@
     .tm-btn.start { background: var(--live-grad); border-color: transparent; color: #fff; }
     .tm-btn.stop { background: var(--danger-soft); border-color: rgba(244, 63, 94, 0.45); color: var(--danger); }
     .tm-btn.on { background: var(--accent-soft); border-color: var(--border-strong); color: var(--accent); }
+    .tm-out-toggle {
+      height: 26px;
+      padding: 0 10px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #242c38;
+      border: 1px solid #3d4859;
+      color: #94a3b8;
+      transition: all 0.16s;
+      cursor: pointer;
+    }
+    .tm-out-toggle .tm-sw-pill {
+      width: 22px;
+      height: 12px;
+      border-radius: 99px;
+      background: #475569;
+      position: relative;
+      transition: background 0.16s;
+      flex-shrink: 0;
+    }
+    .tm-out-toggle .tm-sw-pill::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #cbd5e1;
+      transition: transform 0.16s, background 0.16s;
+    }
+    .tm-out-toggle.on {
+      background: #10b981;
+      border-color: #34d399;
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.35);
+    }
+    .tm-out-toggle.on .tm-sw-pill { background: rgba(255, 255, 255, 0.32); }
+    .tm-out-toggle.on .tm-sw-pill::after { transform: translateX(10px); background: #ffffff; }
     .tm-input {
       height: 36px;
       min-width: 0;
@@ -2328,7 +2371,7 @@
         editingChannelId: null,
         editingMachineId: null,
         timer: {
-          formatted: '00:00',
+          formatted: '00:00:00',
           status: 'stopped',
           color: 'normal',
           textColor: '',
@@ -2338,6 +2381,7 @@
           progress: 0,
           message: '',
           visible: true,
+          windowOpen: false,
         },
         timerCustomMin: '15',
         timerMsgDraft: '',
@@ -2684,7 +2728,7 @@
         if (msg.type === 'timer_state') {
           m.role = 'timer';
           state.timer = {
-            formatted: msg.formatted || '00:00',
+            formatted: msg.formatted || '00:00:00',
             status: msg.status || 'stopped',
             color: msg.color || 'normal',
             textColor: msg.text_color || '',
@@ -2694,6 +2738,7 @@
             progress: Number(msg.progress || 0),
             message: msg.message || '',
             visible: msg.visible !== false,
+            windowOpen: !!msg.window_open,
           };
           renderCockpitTimerOnly();
           return;
@@ -3012,9 +3057,9 @@
               <span id="tmOnlineDot" style="width:8px;height:8px;border-radius:50%;background:${tm.online ? 'var(--live-bright)' : '#64748b'};"></span>
               <span>演讲倒计时</span>
             </span>
-            <div style="display:flex;gap:5px;">
+            <div style="display:flex;gap:6px;align-items:center;">
               <button type="button" id="btnTmMode" data-tm-mode="${st.overtimeMode === 'countup' ? 'blink' : 'countup'}" class="mini-btn" style="font-size:12px;height:26px;" title="切换超时模式">${st.overtimeMode === 'countup' ? '超时续计' : '00:00微闪'}</button>
-              <button type="button" id="btnTmVis" data-tm-vis="${st.visible ? '0' : '1'}" class="mini-btn ${st.visible ? 'accent' : ''}" style="font-size:12px;height:26px;" title="切换大屏显示/黑屏">${st.visible ? '大屏:开' : '大屏:黑'}</button>
+              <button type="button" id="btnTmVis" data-tm-vis="${st.windowOpen ? '0' : '1'}" class="tm-out-toggle ${st.windowOpen ? 'on' : ''}" title="切换大屏输出"><span class="tm-sw-pill"></span><span>输出</span></button>
             </div>
           </div>
 
@@ -3076,9 +3121,9 @@
         }
         const visBtn = document.getElementById('btnTmVis');
         if (visBtn) {
-          visBtn.setAttribute('data-tm-vis', state.timer.visible ? '0' : '1');
-          visBtn.textContent = state.timer.visible ? '大屏:开' : '大屏:黑';
-          visBtn.classList.toggle('accent', !!state.timer.visible);
+          const isOpen = !!state.timer.windowOpen;
+          visBtn.setAttribute('data-tm-vis', isOpen ? '0' : '1');
+          visBtn.classList.toggle('on', isOpen);
         }
         document.querySelectorAll('[data-tm-color]').forEach(btn => {
           btn.classList.toggle('on', (btn.getAttribute('data-tm-color') || '').toLowerCase() === (state.timer.textColor || '').toLowerCase());
@@ -4143,9 +4188,9 @@
 
         const tmVis = e.target.closest('[data-tm-vis]')?.getAttribute('data-tm-vis');
         if (tmVis !== null && tmVis !== undefined) {
-          const vis = tmVis === '1';
-          state.timer.visible = vis;
-          sendTimerCmd({ type: 'set_visible', visible: vis });
+          const isOpen = tmVis === '1';
+          state.timer.windowOpen = isOpen;
+          sendTimerCmd({ type: 'set_output', open: isOpen });
           syncTimerPanelInPlace();
           return;
         }

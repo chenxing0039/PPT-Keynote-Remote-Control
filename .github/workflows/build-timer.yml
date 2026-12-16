@@ -78,22 +78,22 @@ jobs:
           /Library/Frameworks/Python.framework/Versions/3.11/bin/python3 -m venv .venv_tm
           echo "VENV_PY=$PWD/.venv_tm/bin/python3" >> "$GITHUB_ENV"
 
-      - name: Compile StarOrbitTimer (x86_64 / 10.13+)
+      - name: Compile StarOrbitTimer (x86_64 / 10.13+ · Instant-Launch onedir)
         env:
           MACOSX_DEPLOYMENT_TARGET: "10.13"
         run: |
           "$VENV_PY" -m pip install --upgrade pip
           "$VENV_PY" -m pip install websockets pyinstaller pyobjc-framework-Cocoa
           "$VENV_PY" -m py_compile starorbit_timer.py
-          .venv_tm/bin/pyinstaller --noconfirm --clean --onefile --name StarOrbitTimer --collect-all websockets --hidden-import AppKit --hidden-import Foundation --hidden-import objc starorbit_timer.py
-          file dist/StarOrbitTimer
+          .venv_tm/bin/pyinstaller --noconfirm --clean --onedir --name StarOrbitTimer --collect-all websockets --hidden-import AppKit --hidden-import Foundation --hidden-import objc starorbit_timer.py
+          file dist/StarOrbitTimer/StarOrbitTimer
 
       - name: Build macOS PKG with Custom StarOrbit Timer Icon
         run: |
           STAGE="$PWD/pkg_stage"
           OUT_APP="$STAGE/StarOrbitTimer.app"
           mkdir -p "$OUT_APP/Contents/MacOS" "$OUT_APP/Contents/Resources"
-          cp dist/StarOrbitTimer "$OUT_APP/Contents/MacOS/StarOrbitTimer"
+          cp -R dist/StarOrbitTimer/. "$OUT_APP/Contents/MacOS/"
           chmod +x "$OUT_APP/Contents/MacOS/StarOrbitTimer"
 
           ICONSET="$PWD/AppIcon.iconset"
