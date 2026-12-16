@@ -94,6 +94,7 @@ class TimerEngine:
         self.warn_red_sec: int = 30        # 剩 30 秒变红
         self.message: str = ""
         self.visible: bool = True          # False = 扩展屏纯黑待机
+        self.window_open: bool = False     # 是否显示全屏窗口（多屏默认自动开，单屏默认隐藏防挡桌面）
         self.screen_index: int = -1        # -1 = 自动优先扩展屏
         self._last_tick: float = time.monotonic()
 
@@ -124,6 +125,7 @@ class TimerEngine:
                 self.remaining_sec = self.duration_sec
             self.status = "running"
             self.visible = True
+            self.window_open = True
             self._last_tick = time.monotonic()
 
     def pause(self) -> None:
@@ -161,6 +163,12 @@ class TimerEngine:
     def set_visible(self, visible: bool) -> None:
         with self._lock:
             self.visible = bool(visible)
+            if self.visible:
+                self.window_open = True
+
+    def set_window_open(self, opened: bool) -> None:
+        with self._lock:
+            self.window_open = bool(opened)
 
     def snapshot(self) -> Dict[str, Any]:
         self.tick()
@@ -205,6 +213,7 @@ class TimerEngine:
                 "progress": round(progress, 4),
                 "message": self.message,
                 "visible": self.visible,
+                "window_open": self.window_open,
                 "screen_index": self.screen_index,
                 "ip": get_local_ip(),
                 "port": WS_PORT,
@@ -371,12 +380,52 @@ def run_macos_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
         tf.setTextColor_(NSColor.whiteColor())
         return tf
 
+    screens = get_screens()
+    has_extended = len(screens) > 1
+    engine.set_window_open(has_extended)
+
     screen = pick_target_screen()
     frame = screen.frame()
-    win = NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
+
+    class TimerFullscreenWindow(NSWindow):
+        def canBecomeKeyWindow(self) -> bool:  # noqa: N802
+            return True
+
+        def keyDown_(self, event: Any) -> None:  # noqa: N802
+            try:
+                key_code = int(event.keyCode())
+                flags = int(event.modifierFlags())
+                chars = (event.charactersIgnoringModifiers() or "").lower()
+                # Esc 键：立即隐藏全屏窗口
+                if key_code == 53:
+                    engine.set_window_open(False)
+                    self.orderOut_(None)
+                    return
+                # Command + Q：彻底退出软件
+                if (flags & (1 << 20)) and chars == "q":
+                    server.request_stop()
+                    app.terminate_(None)
+                    return
+            except Exception:
+                pass
+            objc.super(TimerFullscreenWindow, self).keyDown_(event)
+
+        def mouseDown_(self, event: Any) -> None:  # noqa: N802
+            try:
+                # 鼠标双击大屏：立即隐藏全屏窗口
+                if int(event.clickCount()) >= 2:
+                    engine.set_window_open(False)
+                    self.orderOut_(None)
+                    return
+            except Exception:
+                pass
+            objc.super(TimerFullscreenWindow, self).mouseDown_(event)
+
+    win = TimerFullscreenWindow.alloc().initWithContentRect_styleMask_backing_defer_(
         frame, NSBorderlessWindowMask, NSBackingStoreBuffered, False
     )
-    win.setLevel_(25)  # 高于常规窗口与菜单栏
+    # 有扩展屏时在扩展屏置顶；仅单屏时不高于系统菜单栏，避免盖死菜单栏
+    win.setLevel_(25 if has_extended else 3)
     win.setBackgroundColor_(NSColor.blackColor())
     win.setOpaque_(True)
     win.setCollectionBehavior_(
@@ -406,6 +455,9 @@ def run_macos_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
     def reposition_to_screen(scr: Any) -> None:
         if not scr:
             return
+        all_scr = get_screens()
+        is_primary = bool(all_scr and scr == all_scr[0])
+        win.setLevel_(3 if is_primary else 25)
         fr = scr.frame()
         win.setFrame_display_(fr, True)
         nw, nh = fr.size.width, fr.size.height
@@ -421,12 +473,17 @@ def run_macos_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
         track_view.setFrame_(NSMakeRect(nw * 0.12, nh * 0.28, nw * 0.76, bar_h))
         msg_label.setFrame_(NSMakeRect(nw * 0.08, nh * 0.10, nw * 0.84, nh * 0.12))
 
-    win.orderFrontRegardless()
+    if has_extended:
+        win.orderFrontRegardless()
+    else:
+        win.orderOut_(None)
 
     status_item = NSStatusBar.systemStatusBar().statusItemWithLength_(NSVariableStatusItemLength)
     btn = status_item.button()
     if btn is not None:
         btn.setTitle_("⏱ 倒计时")
+
+    win_shown_state = [has_extended]
 
     class TimerMenuDelegate(NSObject):
         def copyAddr_(self, _sender: Any) -> None:
@@ -434,13 +491,30 @@ def run_macos_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
             pb.clearContents()
             pb.setString_forType_(f"{get_local_ip()}:{WS_PORT}", "public.utf8-plain-text")
 
+        def toggleWindowOpen_(self, _sender: Any) -> None:
+            new_open = not engine.window_open
+            engine.set_window_open(new_open)
+            if new_open:
+                engine.set_visible(True)
+                reposition_to_screen(pick_target_screen())
+                win.makeKeyAndOrderFront_(None)
+                app.activateIgnoringOtherApps_(True)
+                win_shown_state[0] = True
+            else:
+                win.orderOut_(None)
+                win_shown_state[0] = False
+
         def toggleScreenVisible_(self, _sender: Any) -> None:
             engine.set_visible(not engine.visible)
 
         def selectScreen_(self, sender: Any) -> None:
             idx = int(sender.tag())
             engine.screen_index = idx
+            engine.set_window_open(True)
             reposition_to_screen(pick_target_screen())
+            win.makeKeyAndOrderFront_(None)
+            app.activateIgnoringOtherApps_(True)
+            win_shown_state[0] = True
 
         def quitApp_(self, _sender: Any) -> None:
             server.request_stop()
@@ -448,6 +522,17 @@ def run_macos_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
 
         def onUiTick_(self, _timer: Any) -> None:
             snap = engine.snapshot()
+            want_open = bool(snap.get("window_open", False))
+            if want_open != win_shown_state[0]:
+                win_shown_state[0] = want_open
+                if want_open:
+                    reposition_to_screen(pick_target_screen())
+                    win.makeKeyAndOrderFront_(None)
+                else:
+                    win.orderOut_(None)
+            if not want_open:
+                return
+
             if not snap["visible"]:
                 time_label.setStringValue_("")
                 msg_label.setStringValue_("")
@@ -461,7 +546,6 @@ def run_macos_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
             color_key = snap["color"]
             alpha = 1.0
             if snap["is_overtime"] and snap["overtime_mode"] == "blink":
-                # 极柔和的慢呼吸微闪（约 2.6 秒周期，不刺眼）
                 alpha = 0.42 + 0.58 * (0.5 + 0.5 * math.sin(time.monotonic() * 2.4))
 
             if color_key == "red":
@@ -486,14 +570,19 @@ def run_macos_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
     ip_item.setTarget_(delegate)
     menu.addItem_(ip_item)
 
+    win_item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+        "显示 / 隐藏全屏窗口（按 Esc 或双击隐藏）", "toggleWindowOpen:", ""
+    )
+    win_item.setTarget_(delegate)
+    menu.addItem_(win_item)
+
     toggle_item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
-        "切换大屏显示 / 纯黑待机", "toggleScreenVisible:", ""
+        "切换大屏内容 / 纯黑待机", "toggleScreenVisible:", ""
     )
     toggle_item.setTarget_(delegate)
     menu.addItem_(toggle_item)
     menu.addItem_(NSMenuItem.separatorItem())
 
-    screens = get_screens()
     for i, scr in enumerate(screens):
         fr = scr.frame()
         label = f"输出到屏幕 {i + 1}（{'主屏' if i == 0 else '扩展屏'} {int(fr.size.width)}×{int(fr.size.height)}）"
@@ -549,6 +638,9 @@ def run_windows_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
     root.attributes("-topmost", True)
 
     monitors = _get_windows_monitors()
+    has_extended = len(monitors) > 1
+    engine.set_window_open(has_extended)
+    win_shown_state = [has_extended]
 
     def apply_monitor(idx: int) -> None:
         if monitors:
@@ -559,12 +651,40 @@ def run_windows_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
             root.geometry(f"{sw}x{sh}+0+0")
 
     apply_monitor(engine.screen_index)
+    if not has_extended:
+        root.withdraw()
+
+    def hide_window(_event: Any = None) -> None:
+        engine.set_window_open(False)
+        win_shown_state[0] = False
+        root.withdraw()
+
+    def quit_all(_event: Any = None) -> None:
+        server.request_stop()
+        root.destroy()
+
+    root.bind("<Escape>", hide_window)
+    root.bind("<Alt-F4>", quit_all)
 
     canvas = tk.Canvas(root, bg="#000000", highlightthickness=0)
     canvas.pack(fill="both", expand=True)
+    canvas.bind("<Double-Button-1>", hide_window)
 
     def refresh_ui() -> None:
         snap = engine.snapshot()
+        want_open = bool(snap.get("window_open", False))
+        if want_open != win_shown_state[0]:
+            win_shown_state[0] = want_open
+            if want_open:
+                apply_monitor(engine.screen_index)
+                root.deiconify()
+                root.focus_force()
+            else:
+                root.withdraw()
+        if not want_open:
+            root.after(120, refresh_ui)
+            return
+
         w = max(320, canvas.winfo_width())
         h = max(240, canvas.winfo_height())
         canvas.delete("all")
@@ -626,11 +746,21 @@ def run_windows_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
             def copy_ip(_icon: Any, _item: Any) -> None:
                 root.after(0, lambda: (root.clipboard_clear(), root.clipboard_append(f"{get_local_ip()}:{WS_PORT}")))
 
+            def toggle_win(_icon: Any, _item: Any) -> None:
+                new_open = not engine.window_open
+                engine.set_window_open(new_open)
+                if new_open:
+                    engine.set_visible(True)
+
             def toggle_vis(_icon: Any, _item: Any) -> None:
                 engine.set_visible(not engine.visible)
 
             def pick_mon(mon_idx: int) -> Any:
-                return lambda _icon, _item: root.after(0, lambda: apply_monitor(mon_idx))
+                def _act(_icon: Any, _item: Any) -> None:
+                    engine.screen_index = mon_idx
+                    engine.set_window_open(True)
+                    root.after(0, lambda: (apply_monitor(mon_idx), root.deiconify(), root.focus_force()))
+                return _act
 
             def do_quit(icon: Any, _item: Any) -> None:
                 server.request_stop()
@@ -639,7 +769,8 @@ def run_windows_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
 
             items = [
                 pystray.MenuItem(f"地址: {get_local_ip()}:{WS_PORT}（复制）", copy_ip),
-                pystray.MenuItem("切换大屏显示 / 纯黑待机", toggle_vis),
+                pystray.MenuItem("显示 / 隐藏全屏窗口（Esc / 双击隐藏）", toggle_win),
+                pystray.MenuItem("切换大屏内容 / 纯黑待机", toggle_vis),
                 pystray.Menu.SEPARATOR,
             ]
             for i, mon in enumerate(monitors):
