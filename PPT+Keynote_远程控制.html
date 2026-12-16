@@ -668,6 +668,20 @@
       justify-content: flex-end;
       padding: 8px 10px;
     }
+    .thumb-grid-multi {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .thumb-cell {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+    .thumb-cell .thumb-stage {
+      padding: 6px 7px;
+    }
     .thumb-overlay {
       position: absolute;
       inset: 0;
@@ -1834,11 +1848,46 @@
           `;
         }
 
-        const grad = SLIDE_GRADIENTS[idx % SLIDE_GRADIENTS.length];
-        const bgStyle = first.thumbnail ? `background-image:url('${first.thumbnail}');` : `background:${grad};`;
-        const ext = fileExtBadge(first.fileName);
-        const pageTag = first.pages > 0 ? `${ext} · ${first.pages}页` : ext;
         const displayTitle = btn.name || first.fileName.replace(/\.[^.]+$/, '');
+        const thumbBody = btn.bindings.length === 1
+          ? (() => {
+              const grad = SLIDE_GRADIENTS[idx % SLIDE_GRADIENTS.length];
+              const bgStyle = first.thumbnail ? `background-image:url('${first.thumbnail}');` : `background:${grad};`;
+              const ext = fileExtBadge(first.fileName);
+              const pageTag = first.pages > 0 ? `${ext} · ${first.pages}页` : ext;
+              return `
+                <div class="thumb-stage" style="${bgStyle}">
+                  <div class="thumb-overlay"></div>
+                  ${first.thumbnail ? '' : `<div class="thumb-placeholder-lines"><div class="ph-l1"></div><div class="ph-l2"></div></div>`}
+                  <div class="thumb-meta-row">
+                    <span class="thumb-pill mono">${live ? `第 ${first.currentPage || 1} 页` : ''}</span>
+                    <span class="thumb-pill mono">${pageTag}</span>
+                  </div>
+                </div>
+                <div class="card-fname fs-${state.font} truncate" title="${esc(first.fileName)}">${esc(first.fileName)}</div>
+              `;
+            })()
+          : `<div class="thumb-grid-multi">
+              ${btn.bindings.map((b, bi) => {
+                const grad = SLIDE_GRADIENTS[(idx * 2 + bi) % SLIDE_GRADIENTS.length];
+                const bgStyle = b.thumbnail ? `background-image:url('${b.thumbnail}');` : `background:${grad};`;
+                const ext = fileExtBadge(b.fileName);
+                const pageTag = b.pages > 0 ? `${ext} · ${b.pages}页` : ext;
+                return `
+                  <div class="thumb-cell">
+                    <div class="thumb-stage" style="${bgStyle}">
+                      <div class="thumb-overlay"></div>
+                      ${b.thumbnail ? '' : `<div class="thumb-placeholder-lines"><div class="ph-l1"></div><div class="ph-l2"></div></div>`}
+                      <div class="thumb-meta-row">
+                        <span class="thumb-pill mono">${b.isPlaying ? `${b.currentPage || 1}/${b.pages || '--'}` : ''}</span>
+                        <span class="thumb-pill mono">${pageTag}</span>
+                      </div>
+                    </div>
+                    <div class="card-fname fs-${state.font} truncate" title="${esc(b.fileName)}">${esc(b.fileName)}</div>
+                  </div>
+                `;
+              }).join('')}
+            </div>`;
 
         return `
           <div class="hud-card ${live ? 'is-live' : sel ? 'is-selected' : ''}" data-pick-btn="${esc(btn.id)}" data-drop-btn="${esc(btn.id)}">
@@ -1849,19 +1898,11 @@
                 <span class="card-title truncate">${esc(displayTitle)}</span>
               </div>
               <div class="card-top-right">
-                ${live ? `<span class="live-badge">放映中</span>` : (btn.bindings.length > 1 ? `<span class="mini-btn">${btn.bindings.length}台</span>` : '')}
+                ${live ? `<span class="live-badge">放映中</span>` : (btn.bindings.length > 1 ? `<span class="mini-btn">${btn.bindings.length}个文件</span>` : '')}
                 ${state.editLocked ? '' : `<button type="button" class="mini-btn" data-edit-btn="${esc(btn.id)}">编辑</button>`}
               </div>
             </div>
-            <div class="thumb-stage" style="${bgStyle}">
-              <div class="thumb-overlay"></div>
-              ${first.thumbnail ? '' : `<div class="thumb-placeholder-lines"><div class="ph-l1"></div><div class="ph-l2"></div></div>`}
-              <div class="thumb-meta-row">
-                <span class="thumb-pill mono">${live ? `第 ${first.currentPage || 1} 页` : ''}</span>
-                <span class="thumb-pill mono">${pageTag}</span>
-              </div>
-            </div>
-            <div class="card-fname fs-${state.font} truncate" title="${esc(first.fileName)}">${esc(first.fileName)}</div>
+            ${thumbBody}
           </div>
         `;
       }
@@ -2634,13 +2675,13 @@
               pages: f.pages || 0, thumbnail: treeFile?.thumbnail || '',
               currentPage: 1, isOpen: false, isPlaying: false,
             };
-            const existIdx = btn.bindings.findIndex(b => b.machineId === f.machineId);
-            if (existIdx >= 0) {
-              btn.bindings[existIdx] = newItem;
-              showToast(`已替换为「${f.fileName}」`, 'live');
+            const dupIdx = btn.bindings.findIndex(b => b.machineId === f.machineId && b.path === f.path);
+            if (dupIdx >= 0) {
+              btn.bindings[dupIdx] = newItem;
+              showToast(`「${f.fileName}」已在该按钮中`, 'accent');
             } else {
               btn.bindings.push(newItem);
-              showToast(`已绑定「${f.fileName}」`, 'live');
+              showToast(`已添加「${f.fileName}」（当前共 ${btn.bindings.length} 个文件）`, 'live');
             }
             if (!btn.name) btn.name = f.fileName.replace(/\.[^.]+$/, '').slice(0, 14);
             saveConfig(); renderAll();
