@@ -234,6 +234,90 @@ def extract_slide_thumbnail(file_path: Path) -> str:
     return data_uri
 
 
+_LIVE_PREVIEW_CACHE: Dict[str, Any] = {"key": None, "ts": 0.0, "data": ""}
+
+
+def _capture_live_preview_cached(active_file: str, status: str, cur: int) -> str:
+    """
+    轻量按需实时页面画面抓图（仅在全屏放映中且页码变化时触发，不翻页 0 消耗）：
+    - 优先截取扩展大屏（观众画面），无扩展屏时回退主屏；
+    - 压缩为 360x204 JPEG（约 15~25KB），对播控电脑与局域网零负担。
+    """
+    if status != "playing":
+        return ""
+    now = time.time()
+    cache_key = (active_file or "", int(cur or 0))
+    if _LIVE_PREVIEW_CACHE["key"] == cache_key and (now - _LIVE_PREVIEW_CACHE["ts"]) < 3.5:
+        return str(_LIVE_PREVIEW_CACHE["data"] or "")
+    if (now - _LIVE_PREVIEW_CACHE["ts"]) < 0.38:
+        return str(_LIVE_PREVIEW_CACHE["data"] or "")
+
+    data_uri = ""
+    sys_name = platform.system().lower()
+    try:
+        if sys_name == "darwin":
+            import tempfile
+            tmp_path = os.path.join(tempfile.gettempdir(), f"starorbit_live_{os.getpid()}.jpg")
+            captured = False
+            for disp in ("2", "1"):
+                res = subprocess.run(
+                    ["screencapture", "-x", "-t", "jpg", "-D", disp, tmp_path],
+                    capture_output=True,
+                    timeout=1.8,
+                )
+                if res.returncode == 0 and os.path.exists(tmp_path) and os.path.getsize(tmp_path) > 1024:
+                    captured = True
+                    break
+            if captured:
+                raw = b""
+                try:
+                    from PIL import Image  # type: ignore
+                    im = Image.open(tmp_path).convert("RGB")
+                    im.thumbnail((360, 204))
+                    buf = io.BytesIO()
+                    im.save(buf, format="JPEG", quality=62, optimize=True)
+                    raw = buf.getvalue()
+                except Exception:
+                    subprocess.run(["sips", "-Z", "360", "-s", "formatOptions", "62", tmp_path], capture_output=True, timeout=1.5)
+                    raw = Path(tmp_path).read_bytes()
+                try:
+                    os.remove(tmp_path)
+                except Exception:
+                    pass
+                if raw and len(raw) <= 120 * 1024:
+                    data_uri = "data:image/jpeg;base64," + base64.b64encode(raw).decode("ascii")
+        elif sys_name == "windows":
+            from PIL import ImageGrab  # type: ignore
+            im = None
+            try:
+                im_all = ImageGrab.grab(all_screens=True)
+                import ctypes
+                prim_w = ctypes.windll.user32.GetSystemMetrics(0)
+                prim_h = ctypes.windll.user32.GetSystemMetrics(1)
+                if im_all.width > prim_w + 100:
+                    im = im_all.crop((prim_w, 0, im_all.width, min(im_all.height, prim_h)))
+                else:
+                    im = im_all
+            except Exception:
+                im = ImageGrab.grab()
+            if im is not None:
+                im = im.convert("RGB")
+                im.thumbnail((360, 204))
+                buf = io.BytesIO()
+                im.save(buf, format="JPEG", quality=62, optimize=True)
+                raw = buf.getvalue()
+                if raw and len(raw) <= 120 * 1024:
+                    data_uri = "data:image/jpeg;base64," + base64.b64encode(raw).decode("ascii")
+    except Exception:
+        data_uri = ""
+
+    _LIVE_PREVIEW_CACHE["key"] = cache_key
+    _LIVE_PREVIEW_CACHE["ts"] = now
+    if data_uri:
+        _LIVE_PREVIEW_CACHE["data"] = data_uri
+    return data_uri
+
+
 def scan_directory_tree(root_dir: Path, prefix: str = "") -> List[Dict[str, Any]]:
     nodes: List[Dict[str, Any]] = []
     try:
@@ -622,15 +706,17 @@ class MacPresentationController:
     def _build_keynote_telemetry(self, resolved_path: str, fallback_status: str) -> Dict[str, Any]:
         is_play, cur, tot = self._query_keynote_state()
         status = "playing" if is_play else fallback_status
-        return {
-            "type": "telemetry",
-            "telemetry": {
-                "active_file": resolved_path,
-                "status": status,
-                "current_page": cur,
-                "total_pages": tot,
-            },
+        tel: Dict[str, Any] = {
+            "active_file": resolved_path,
+            "status": status,
+            "current_page": cur,
+            "total_pages": tot,
         }
+        if status == "playing":
+            pv = _capture_live_preview_cached(resolved_path, status, cur)
+            if pv:
+                tel["live_preview"] = pv
+        return {"type": "telemetry", "telemetry": tel}
 
     def _keynote_jump_native(self, mode: str, page: Optional[int] = None) -> Tuple[bool, str, int, int, int]:
         """
@@ -902,15 +988,17 @@ class MacPresentationController:
     def _build_powerpoint_telemetry(self, resolved_path: str, fallback_status: str) -> Dict[str, Any]:
         is_play, cur, tot = self._query_powerpoint_state()
         status = "playing" if is_play else fallback_status
-        return {
-            "type": "telemetry",
-            "telemetry": {
-                "active_file": resolved_path,
-                "status": status,
-                "current_page": cur,
-                "total_pages": tot,
-            },
+        tel: Dict[str, Any] = {
+            "active_file": resolved_path,
+            "status": status,
+            "current_page": cur,
+            "total_pages": tot,
         }
+        if status == "playing":
+            pv = _capture_live_preview_cached(resolved_path, status, cur)
+            if pv:
+                tel["live_preview"] = pv
+        return {"type": "telemetry", "telemetry": tel}
 
     def _powerpoint_jump_native(self, mode: str, page: Optional[int] = None) -> Tuple[bool, str, int, int]:
         """
@@ -1329,14 +1417,19 @@ class WindowsPresentationController:
                         pass
         except Exception:
             pass
+        tel: Dict[str, Any] = {
+            "active_file": active_file,
+            "status": status,
+            "current_page": cur,
+            "total_pages": tot,
+        }
+        if status == "playing":
+            pv = _capture_live_preview_cached(active_file or "", status, cur)
+            if pv:
+                tel["live_preview"] = pv
         return {
             "type": "telemetry",
-            "telemetry": {
-                "active_file": active_file,
-                "status": status,
-                "current_page": cur,
-                "total_pages": tot,
-            },
+            "telemetry": tel,
         }
 
     def execute(self, action: str, file_path: Optional[str] = None, page: Optional[int] = None) -> Dict[str, Any]:
