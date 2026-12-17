@@ -427,10 +427,12 @@ def get_all_local_ips() -> List[str]:
     except Exception:
         pass
 
-    privates = [ip for ip in found if _is_private_lan_ipv4(ip)]
+    lan_preferred = [ip for ip in found if ip.startswith("192.168.") or ip.startswith("10.")]
+    lan_172 = [ip for ip in found if _is_private_lan_ipv4(ip) and ip not in lan_preferred]
+    vpn_fake = [ip for ip in found if ip.startswith("198.18.") or ip.startswith("198.19.")]
     link_locals = [ip for ip in found if ip.startswith("169.254.")]
-    others = [ip for ip in found if ip not in privates and ip not in link_locals]
-    ordered = privates + others + link_locals
+    others = [ip for ip in found if ip not in lan_preferred and ip not in lan_172 and ip not in vpn_fake and ip not in link_locals]
+    ordered = lan_preferred + lan_172 + others + vpn_fake + link_locals
     return ordered if ordered else ["127.0.0.1"]
 
 
@@ -2192,7 +2194,6 @@ def run_macos_menubar_app(hub: ListenerHub) -> bool:
             menu.addItem_(NSMenuItem.separatorItem())
 
             if self.hub.resolve_controller_html_path():
-                self._add_action_item(menu, "打开 Web 主控台（浏览器）", "openWebController:")
                 self._add_action_item(menu, f"复制主控台网址：http://{info['ip']}:{HTTP_PORT}", "copyWebUrl:")
             self._add_action_item(menu, f"打开「{self.hub.watched_dir.name}」目录", "openWatchedFolder:")
             self._add_action_item(menu, "复制连接地址", "copyAddress:")
@@ -2228,9 +2229,6 @@ def run_macos_menubar_app(hub: ListenerHub) -> bool:
             pb.clearContents()
             pb.setString_forType_(addr, NSPasteboardTypeString)
             self.copied_tip_until = time.time() + 3.0
-
-        def openWebController_(self, sender: Any) -> None:
-            subprocess.Popen(["open", f"http://127.0.0.1:{HTTP_PORT}"])
 
         def copyWebUrl_(self, sender: Any) -> None:
             info = get_machine_info(self.hub.watched_dir)
@@ -2397,10 +2395,6 @@ def run_windows_tray_app(hub: ListenerHub) -> bool:
         except Exception:
             pass
 
-    def on_open_web(_icon: Any, _item: Any) -> None:
-        import webbrowser
-        webbrowser.open(f"http://127.0.0.1:{HTTP_PORT}")
-
     def on_copy_web_url(icon: Any, _item: Any) -> None:
         info = get_machine_info(hub.watched_dir)
         url = f"http://{info['ip']}:{HTTP_PORT}"
@@ -2421,7 +2415,6 @@ def run_windows_tray_app(hub: ListenerHub) -> bool:
         pystray.MenuItem(get_last_cmd_text, None, enabled=False),
         pystray.MenuItem(get_arch_text, None, enabled=False),
         pystray.Menu.SEPARATOR,
-        pystray.MenuItem("打开 Web 主控台（浏览器）", on_open_web),
         pystray.MenuItem(
             lambda _item: f"复制主控台网址：http://{get_machine_info(hub.watched_dir)['ip']}:{HTTP_PORT}",
             on_copy_web_url,
