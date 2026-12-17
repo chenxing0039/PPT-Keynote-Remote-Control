@@ -2290,8 +2290,100 @@
       box-shadow: none !important;
     }
 
-      .cockpit-pano.skin-celestial .wing-machine-list,
-    .cockpit-pano.skin-tourbillon .wing-machine-list { gap: 2.4cqh; justify-content: center; }
+    /* ===== 左翼多文件自适应完整显示（绝不上下滚动、绝不裁切首尾，适配全部 6 套主题） ===== */
+    .wing-machine-list {
+      width: 100%;
+      height: 100%;
+      overflow: hidden !important;
+      padding-right: 0 !important;
+    }
+    .wing-machine-list.count-1,
+    .wing-machine-list.count-2 {
+      justify-content: center;
+    }
+    .wing-machine-list.count-3 {
+      justify-content: space-between;
+      gap: 1.6cqh !important;
+    }
+    .wing-machine-list.count-3 .wing-machine-row {
+      flex: 1 1 0;
+      min-height: 0;
+      padding: 1.1cqh 2.8cqh !important;
+      gap: 0.4cqh !important;
+      overflow: hidden;
+    }
+    .wing-machine-list.count-3 .wing-m-name { font-size: 4.9cqh !important; line-height: 1.15; }
+    .wing-machine-list.count-3 .wing-m-file { font-size: 4.2cqh !important; line-height: 1.15; padding-left: 5.0cqh; }
+    .wing-machine-list.count-3 .wing-m-page { font-size: 4.7cqh !important; line-height: 1.15; }
+    .wing-machine-list.count-3 .wing-m-badge { font-size: 3.9cqh !important; padding: 0.35cqh 1.8cqh !important; line-height: 1.15; }
+
+    /* 4 个及以上文件：自动切换为单行横向紧凑条，全部完整呈现不裁切 */
+    .wing-machine-list.is-compact {
+      justify-content: space-between;
+      gap: 1.4cqh !important;
+    }
+    .wing-machine-list.is-compact.count-5p {
+      gap: 0.9cqh !important;
+    }
+    .wing-machine-list.is-compact .wing-machine-row {
+      flex: 1 1 0;
+      min-height: 0;
+      flex-direction: row !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 1.8cqh !important;
+      padding: 0 2.4cqh !important;
+      border-radius: 5px;
+      overflow: hidden;
+    }
+    .wing-machine-list.is-compact .wing-m-top,
+    .wing-machine-list.is-compact .wing-m-bot {
+      display: contents !important;
+    }
+    .wing-machine-list.is-compact .wing-m-name {
+      order: 1;
+      flex: 0 1 auto !important;
+      max-width: 28%;
+      gap: 1.6cqh !important;
+      font-size: 4.7cqh !important;
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+    .wing-machine-list.is-compact .wing-m-dot {
+      width: 2.6cqh;
+      height: 2.6cqh;
+      min-width: 4px;
+      min-height: 4px;
+    }
+    .wing-machine-list.is-compact .wing-m-file {
+      order: 2;
+      flex: 1 1 0 !important;
+      padding-left: 0 !important;
+      font-size: 4.4cqh !important;
+      line-height: 1.1;
+    }
+    .wing-machine-list.is-compact .wing-m-page {
+      order: 3;
+      flex: 0 0 auto !important;
+      font-size: 4.6cqh !important;
+      line-height: 1.1;
+    }
+    .wing-machine-list.is-compact .wing-m-badge {
+      order: 4;
+      flex: 0 0 auto !important;
+      font-size: 3.8cqh !important;
+      padding: 0.35cqh 1.6cqh !important;
+      line-height: 1.1;
+    }
+    .wing-machine-list.is-compact.count-5p .wing-m-name { font-size: 4.0cqh !important; }
+    .wing-machine-list.is-compact.count-5p .wing-m-file { font-size: 3.8cqh !important; }
+    .wing-machine-list.is-compact.count-5p .wing-m-page { font-size: 4.0cqh !important; }
+    .wing-machine-list.is-compact.count-5p .wing-m-badge { font-size: 3.3cqh !important; padding: 0.25cqh 1.2cqh !important; }
+
+    .cockpit-pano.skin-celestial .wing-machine-list.count-1,
+    .cockpit-pano.skin-celestial .wing-machine-list.count-2,
+    .cockpit-pano.skin-tourbillon .wing-machine-list.count-1,
+    .cockpit-pano.skin-tourbillon .wing-machine-list.count-2 { gap: 2.4cqh; justify-content: center; }
     .cockpit-pano.skin-celestial .wing-m-name,
     .cockpit-pano.skin-tourbillon .wing-m-name { font-size: 5.6cqh; }
     .cockpit-pano.skin-celestial .wing-m-file,
@@ -2300,6 +2392,7 @@
     .cockpit-pano.skin-tourbillon .wing-m-page { font-size: 5.4cqh; }
     .cockpit-pano.skin-celestial .wing-m-badge,
     .cockpit-pano.skin-tourbillon .wing-m-badge { font-size: 4.6cqh; }
+
 
   </style>
 </head>
@@ -4175,6 +4268,12 @@
             }).join('')
           : ``;
 
+        const wingCount = bindings.length;
+        const wingCountCls = wingCount >= 5 ? 'is-compact count-5p'
+          : (wingCount === 4 ? 'is-compact count-4'
+          : (wingCount === 3 ? 'count-3'
+          : (wingCount === 2 ? 'count-2' : 'count-1')));
+
         // 右翼：实时画面监看（放映中优先显示翻页回传的实时画面，否则自动回退封面缩略图）
         const monB = bindings[monIdx] || null;
         const monM = monB ? getMachine(monB.machineId) : null;
@@ -4202,7 +4301,7 @@
 
                 <!-- 左翼：多机精准页码与放映状态 -->
                 <div class="pano-slot" style="${lay.left}">
-                  <div class="wing-machine-list">${leftWingRowsHtml}</div>
+                  <div class="wing-machine-list ${wingCountCls}">${leftWingRowsHtml}</div>
                 </div>
 
                 <!-- 左圆表：当前页码 -->
@@ -4291,7 +4390,7 @@
             <div class="cockpit-wing cockpit-wing-left">
               <img class="wing-chassis-img" src="${COCKPIT_WING_LEFT_URI}" alt="" draggable="false"/>
               <div class="wing-inner wing-inner-left">
-                <div class="wing-machine-list">${leftWingRowsHtml}</div>
+                <div class="wing-machine-list ${wingCountCls}">${leftWingRowsHtml}</div>
               </div>
             </div>
 
