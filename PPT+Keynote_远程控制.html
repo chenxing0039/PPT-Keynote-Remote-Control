@@ -1672,10 +1672,10 @@
       align-items: center;
     }
     .aux-btn {
-      height: 34px;
+      height: 36px;
       padding: 0 14px;
       border-radius: 8px;
-      font-size: 12px;
+      font-size: 12.5px;
       font-weight: 700;
       background: var(--bg-inset);
       border: 1px solid var(--border-soft);
@@ -1688,45 +1688,96 @@
       transition: all 0.14s;
       white-space: nowrap;
     }
-    .aux-btn:hover { border-color: var(--border-strong); color: var(--text-main); background: rgba(255, 255, 255, 0.05); }
-    .aux-btn.step { color: var(--text-main); border-color: var(--border-panel); }
+    .aux-btn:hover { border-color: var(--border-strong); color: var(--text-main); background: rgba(255, 255, 255, 0.06); }
+    .aux-btn.step { color: var(--text-dim); border-color: var(--border-soft); font-size: 12.5px; }
+    .aux-btn.edge-hl {
+      font-size: 15px;
+      font-weight: 800;
+      color: #ffffff;
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.28) 0%, rgba(14, 116, 144, 0.24) 100%);
+      border: 1.5px solid var(--accent);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      letter-spacing: 0.03em;
+    }
+    .aux-btn.edge-hl:hover {
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.42) 0%, rgba(2, 132, 199, 0.36) 100%);
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+      color: #ffffff;
+    }
 
     .aux-jump {
-      height: 34px;
+      height: 36px;
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 8px;
+      gap: 9px;
       padding: 0 12px;
       border-radius: 8px;
       background: var(--bg-inset);
-      border: 1px solid var(--border-soft);
+      border: 1px solid var(--border-panel);
     }
-    .aux-page-txt { font-size: 12px; color: var(--text-dim); white-space: nowrap; }
-    .aux-page-txt b { color: var(--text-main); font-size: 14px; }
+    .aux-page-txt { font-size: 12.5px; color: var(--text-dim); white-space: nowrap; }
+    .aux-page-txt b { color: var(--text-main); font-size: 14.5px; }
     .jump-input {
-      width: 56px;
-      height: 24px;
-      border-radius: 6px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid var(--border-soft);
+      width: 78px;
+      height: 28px;
+      border-radius: 7px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1.5px solid var(--accent);
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.20), inset 0 1px 2px rgba(0, 0, 0, 0.35);
+      color: #ffffff;
       text-align: center;
-      font-size: 12px;
+      font-size: 13.5px;
       font-weight: 800;
       outline: none;
+      transition: all 0.14s;
     }
-    .jump-input:focus { border-color: var(--border-strong); }
+    .jump-input::placeholder { color: rgba(226, 232, 240, 0.72); font-weight: 600; font-size: 12px; }
+    .jump-input:focus {
+      border-color: #7dd3fc;
+      background: rgba(56, 189, 248, 0.22);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.42);
+    }
     .jump-go {
-      height: 24px;
-      padding: 0 11px;
-      border-radius: 6px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid var(--border-soft);
-      color: var(--text-main);
-      font-size: 11.5px;
+      height: 28px;
+      padding: 0 13px;
+      border-radius: 7px;
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.34), rgba(2, 132, 199, 0.38));
+      border: 1px solid var(--accent);
+      color: #ffffff;
+      font-size: 12.5px;
       font-weight: 800;
+      transition: all 0.14s;
     }
-    .jump-go:hover { border-color: var(--border-strong); color: var(--accent); }
+    .jump-go:hover { filter: brightness(1.15); box-shadow: 0 0 10px rgba(56, 189, 248, 0.35); }
+    .tm-colors-3 {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 4px 6px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .tm-c-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+    }
+    .tm-c-lbl {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-dim);
+      min-width: 40px;
+      white-space: nowrap;
+    }
+    .tm-c-dots {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex: 1;
+    }
 
     /* 下排：4 个超跑金属拨片核心大按钮 */
     .core-row {
@@ -2528,7 +2579,7 @@
   <!-- 底部座舱控台：上排纤细辅助翻页，下排 4 个超大金属拨片键 -->
   <footer class="footer-dock">
     <div class="aux-row">
-      <button type="button" id="btnFirst" class="aux-btn">
+      <button type="button" id="btnFirst" class="aux-btn edge-hl">
         <svg class="ico" viewBox="0 0 24 24"><polyline points="11 17 6 12 11 7"/><line x1="18" y1="7" x2="18" y2="17"/></svg>
         <span data-i18n="firstPage">首页</span>
       </button>
@@ -2540,7 +2591,7 @@
       <div class="aux-jump">
         <button type="button" id="btnTargetSwitch" class="mini-btn accent hidden"></button>
         <span class="aux-page-txt mono"><span data-i18n="curPage">当前页</span> <b id="dockCurPage">--</b> / <span id="dockTotPage">--</span></span>
-        <input type="number" id="jumpPageInput" min="1" class="jump-input mono" data-i18n-ph="pageNumPh" placeholder="页码" />
+        <input type="number" id="jumpPageInput" min="1" class="jump-input mono" data-i18n-ph="pageNumPh" placeholder="输入页码" />
         <button type="button" id="btnJumpGo" class="jump-go" data-i18n="jumpGo">跳转</button>
       </div>
 
@@ -2548,7 +2599,7 @@
         <span data-i18n="nextPage">下一页</span>
         <svg class="ico" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
       </button>
-      <button type="button" id="btnLast" class="aux-btn">
+      <button type="button" id="btnLast" class="aux-btn edge-hl">
         <span data-i18n="lastPage">末页</span>
         <svg class="ico" viewBox="0 0 24 24"><polyline points="13 17 18 12 13 7"/><line x1="6" y1="7" x2="6" y2="17"/></svg>
       </button>
@@ -2614,11 +2665,11 @@
       </div>
       <div class="modal-body">
         <div>
-          <div class="field-label" data-i18n="displayName">显示名称</div>
+          <div class="field-label" data-i18n="displayName">名称</div>
           <input type="text" id="inputChannelName" class="field-input" maxlength="20" data-i18n-ph="displayNamePh" placeholder="输入节目或嘉宾名称" />
         </div>
         <div>
-          <div class="field-label">按钮自定义颜色（边框与柔和微光）</div>
+          <div class="field-label">颜色</div>
           <div class="cue-color-row" id="channelColorSwatches">
             <button type="button" class="mini-btn" data-cue-color="">默认</button>
             <button type="button" class="cue-swatch" data-cue-color="#38bdf8" style="background:#38bdf8;" title="极光蓝"></button>
@@ -2632,7 +2683,7 @@
           </div>
         </div>
         <div id="channelTimerField" class="hidden">
-          <div class="field-label">绑定倒计时（全屏放映时自动载入待命）</div>
+          <div class="field-label">倒计时</div>
           <div style="display:flex;gap:8px;align-items:center;">
             <select id="selectChannelTimerMin" class="field-input" style="flex:1;">
               <option value="0">不绑定</option>
@@ -2649,7 +2700,7 @@
           </div>
         </div>
         <div>
-          <div class="field-label" data-i18n="boundFiles">已绑定文件（从左侧文件列表拖入可继续追加）</div>
+          <div class="field-label" data-i18n="boundFiles">文件</div>
           <div id="channelBindingList" style="display:flex;flex-direction:column;gap:8px;"></div>
         </div>
       </div>
@@ -2718,12 +2769,19 @@
       </div>
       <div class="modal-body">
         <p style="font-size:12px;color:var(--text-dim);line-height:1.6;" data-i18n="backupDesc">
-          把当前所有电脑地址、绑定编排和界面偏好导出成一个备份文件；换台电脑或换场馆时，导入备份文件即可一键恢复。
+          导出专属 .soc 配置文件，支持自定义文件名与保存路径；换机或换场馆时一键导入恢复。
         </p>
+        <div>
+          <div class="field-label">文件名</div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <input type="text" id="backupFileNameInput" class="field-input" placeholder="输入备份文件名" style="flex:1;" />
+            <span class="mono" style="padding:6px 10px;border-radius:6px;background:rgba(56,189,248,0.12);border:1px solid var(--border-panel);color:var(--accent);font-size:12px;font-weight:700;">.soc</span>
+          </div>
+        </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-          <button type="button" id="btnExportBackup" class="top-btn accent" style="padding:12px;justify-content:center;" data-i18n="exportBackup">导出备份文件</button>
-          <button type="button" id="btnImportBackup" class="top-btn" style="padding:12px;justify-content:center;" data-i18n="importBackup">导入备份文件</button>
-          <input type="file" id="importBackupInput" accept=".json" class="hidden" />
+          <button type="button" id="btnExportBackup" class="top-btn accent" style="padding:12px;justify-content:center;" data-i18n="exportBackup">导出备份</button>
+          <button type="button" id="btnImportBackup" class="top-btn" style="padding:12px;justify-content:center;" data-i18n="importBackup">导入备份</button>
+          <input type="file" id="importBackupInput" accept=".soc,.json" class="hidden" />
         </div>
       </div>
       <div class="modal-foot">
@@ -2804,7 +2862,7 @@
           prevPage: '上一页',
           nextPage: '下一页',
           lastPage: '末页',
-          pageNumPh: '页码',
+          pageNumPh: '输入页码',
           jumpGo: '跳转',
           openFile: '打开文件',
           fullscreenPlay: '全屏放映',
@@ -2820,10 +2878,10 @@
           noAddedYet: '还没有添加电脑',
           saveEdit: '保存修改',
           done: '完成',
-          displayName: '显示名称',
+          displayName: '名称',
           displayNamePh: '输入节目或嘉宾名称',
-          boundFiles: '已绑定文件（从左侧文件列表拖入可继续追加）',
-          noBoundYet: '暂无绑定文件（可直接从左侧文件列表拖入）',
+          boundFiles: '文件',
+          noBoundYet: '暂无绑定文件',
           delete: '删除',
           cancel: '取消',
           save: '保存',
@@ -2840,9 +2898,9 @@
           close: '关闭',
           startSend: '开始发送',
           backupTitle: '配置备份与恢复',
-          backupDesc: '把当前所有电脑地址、绑定编排和界面偏好导出成一个备份文件；换台电脑或换场馆时，导入备份文件即可一键恢复。',
-          exportBackup: '导出备份文件',
-          importBackup: '导入备份文件',
+          backupDesc: '导出专属 .soc 配置文件，支持自定义文件名与保存路径；换机或换场馆时一键导入恢复。',
+          exportBackup: '导出备份',
+          importBackup: '导入备份',
           confirmClose: '确认关闭当前演示文稿？若正在放映将会退出。',
           monitorEmpty: '选择下方条目或左侧文件，即可并排监看各台电脑画面',
         },
@@ -3285,6 +3343,9 @@
           color: 'normal',
           textColor: '',
           displayHex: '#f8fafc',
+          messageColor: '#fbbf24',
+          progressColor: '',
+          showClock: false,
           overtimeMode: 'countup',
           isOvertime: false,
           progress: 0,
@@ -3647,6 +3708,9 @@
             color: msg.color || 'normal',
             textColor: msg.text_color || '',
             displayHex: msg.display_hex || '#f8fafc',
+            messageColor: msg.message_color || '#fbbf24',
+            progressColor: msg.progress_color || '',
+            showClock: !!msg.show_clock,
             overtimeMode: msg.overtime_mode || 'countup',
             isOvertime: !!msg.is_overtime,
             progress: Number(msg.progress || 0),
@@ -4026,14 +4090,42 @@
               <button type="button" data-tm-adj="-60" class="tm-btn">-1分</button>
               <button type="button" data-tm-adj="60" class="tm-btn">+1分</button>
             </div>
-            <div class="tm-colors-row">
-              <span style="font-size:12px;color:var(--text-dim);font-weight:700;">数字色:</span>
-              ${TIMER_COLOR_PRESETS.map(c => {
-                const on = (st.textColor || '').toLowerCase() === c.hex.toLowerCase();
-                const bg = c.hex || '#f8fafc';
-                return `<button type="button" class="tm-swatch ${on ? 'on' : ''}" data-tm-color="${c.hex}" style="background:${bg};" title="${esc(c.name)}"></button>`;
-              }).join('')}
-              <input type="color" id="tmCustomColor" class="tm-color-picker" value="${esc(st.textColor || '#38bdf8')}" title="自定义倒计时颜色" />
+            <button type="button" id="btnTmClock" data-tm-clock="${st.showClock ? '0' : '1'}" class="tm-out-toggle ${st.showClock ? 'on' : ''}" title="切换大屏右上角系统时间"><span class="tm-sw-pill"></span><span>系统时间</span></button>
+          </div>
+
+          <div class="tm-colors-3">
+            <div class="tm-c-line">
+              <span class="tm-c-lbl">数字色:</span>
+              <div class="tm-c-dots">
+                ${TIMER_COLOR_PRESETS.map(c => {
+                  const on = (st.textColor || '').toLowerCase() === c.hex.toLowerCase();
+                  const bg = c.hex || '#f8fafc';
+                  return `<button type="button" class="tm-swatch ${on ? 'on' : ''}" data-tm-color="${c.hex}" style="background:${bg};" title="${esc(c.name)}"></button>`;
+                }).join('')}
+              </div>
+              <input type="color" id="tmCustomColor" class="tm-color-picker" value="${esc(st.textColor || '#38bdf8')}" title="自定义数字颜色" />
+            </div>
+            <div class="tm-c-line">
+              <span class="tm-c-lbl">消息色:</span>
+              <div class="tm-c-dots">
+                ${TIMER_COLOR_PRESETS.map(c => {
+                  const hex = c.hex || '#fbbf24';
+                  const on = (st.messageColor || '#fbbf24').toLowerCase() === hex.toLowerCase();
+                  return `<button type="button" class="tm-swatch ${on ? 'on' : ''}" data-tm-msg-color="${hex}" style="background:${hex};" title="${esc(c.hex ? c.name : '默认琥珀金')}"></button>`;
+                }).join('')}
+              </div>
+              <input type="color" id="tmCustomMsgColor" class="tm-color-picker" value="${esc(st.messageColor || '#fbbf24')}" title="自定义消息颜色" />
+            </div>
+            <div class="tm-c-line">
+              <span class="tm-c-lbl">进度色:</span>
+              <div class="tm-c-dots">
+                ${TIMER_COLOR_PRESETS.map(c => {
+                  const on = (st.progressColor || '').toLowerCase() === c.hex.toLowerCase();
+                  const bg = c.hex || '#38bdf8';
+                  return `<button type="button" class="tm-swatch ${on ? 'on' : ''}" data-tm-prog-color="${c.hex}" style="background:${bg};" title="${esc(c.hex ? c.name : '跟随数字色')}"></button>`;
+                }).join('')}
+              </div>
+              <input type="color" id="tmCustomProgColor" class="tm-color-picker" value="${esc(st.progressColor || '#38bdf8')}" title="自定义进度条颜色" />
             </div>
           </div>
 
@@ -4066,11 +4158,31 @@
           visBtn.setAttribute('data-tm-vis', isOpen ? '0' : '1');
           visBtn.classList.toggle('on', isOpen);
         }
+        const clkBtn = document.getElementById('btnTmClock');
+        if (clkBtn) {
+          const on = !!state.timer.showClock;
+          clkBtn.setAttribute('data-tm-clock', on ? '0' : '1');
+          clkBtn.classList.toggle('on', on);
+        }
         document.querySelectorAll('[data-tm-color]').forEach(btn => {
           btn.classList.toggle('on', (btn.getAttribute('data-tm-color') || '').toLowerCase() === (state.timer.textColor || '').toLowerCase());
         });
         const cp = document.getElementById('tmCustomColor');
         if (cp && state.timer.textColor && document.activeElement !== cp) cp.value = state.timer.textColor;
+
+        const msgHex = (state.timer.messageColor || '#fbbf24').toLowerCase();
+        document.querySelectorAll('[data-tm-msg-color]').forEach(btn => {
+          btn.classList.toggle('on', (btn.getAttribute('data-tm-msg-color') || '').toLowerCase() === msgHex);
+        });
+        const mcp = document.getElementById('tmCustomMsgColor');
+        if (mcp && state.timer.messageColor && document.activeElement !== mcp) mcp.value = state.timer.messageColor;
+
+        const progHex = (state.timer.progressColor || '').toLowerCase();
+        document.querySelectorAll('[data-tm-prog-color]').forEach(btn => {
+          btn.classList.toggle('on', (btn.getAttribute('data-tm-prog-color') || '').toLowerCase() === progHex);
+        });
+        const pcp = document.getElementById('tmCustomProgColor');
+        if (pcp && state.timer.progressColor && document.activeElement !== pcp) pcp.value = state.timer.progressColor;
       }
 
       function filesPanelInnerHtml() {
@@ -5112,7 +5224,13 @@
       document.getElementById('onlineBadgeBtn').addEventListener('click', openMachineModal);
       document.getElementById('btnAddMachineTop').addEventListener('click', openMachineModal);
       document.getElementById('btnOpenTransfer').addEventListener('click', () => openTransferModal());
-      document.getElementById('btnBackupTop').addEventListener('click', () => document.getElementById('backupModal').classList.remove('hidden'));
+      document.getElementById('btnBackupTop').addEventListener('click', () => {
+        const inp = document.getElementById('backupFileNameInput');
+        if (inp && !inp.value.trim()) {
+          inp.value = `星轨配置_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`;
+        }
+        document.getElementById('backupModal').classList.remove('hidden');
+      });
             function updateCueZoomUi() {
         const cols = Math.max(2, Math.min(6, Number(state.cueCols || 3)));
         state.cueCols = cols;
@@ -5264,13 +5382,38 @@
       });
       document.getElementById('btnStartTransfer').addEventListener('click', startTransferBatch);
 
-      document.getElementById('btnExportBackup').addEventListener('click', () => {
-        const blob = new Blob([JSON.stringify(exportConfigPayload(), null, 2)], { type: 'application/json' });
+      document.getElementById('btnExportBackup').addEventListener('click', async () => {
+        const rawName = (document.getElementById('backupFileNameInput')?.value || '').trim();
+        const baseName = (rawName || `星轨配置_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`)
+          .replace(/\.(soc|json)$/i, '')
+          .replace(/[\\/:*?"<>|]/g, '_');
+        const fname = `${baseName}.soc`;
+        const content = JSON.stringify(exportConfigPayload(), null, 2);
+        if (typeof window.showSaveFilePicker === 'function') {
+          try {
+            const handle = await window.showSaveFilePicker({
+              suggestedName: fname,
+              types: [{
+                description: '星轨播控配置文件 (.soc)',
+                accept: { 'application/octet-stream': ['.soc'] },
+              }],
+            });
+            const writable = await handle.createWritable();
+            await writable.write(content);
+            await writable.close();
+            showToast(`已导出 ${handle.name || fname}`, 'live');
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+        }
+        const blob = new Blob([content], { type: 'application/octet-stream' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = `StarOrbit_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+        a.download = fname;
         a.click();
-        showToast(t('exportBackup'), 'live');
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        showToast(`已导出 ${fname}`, 'live');
       });
       document.getElementById('btnImportBackup').addEventListener('click', () => document.getElementById('importBackupInput').click());
       document.getElementById('importBackupInput').addEventListener('change', (e) => {
@@ -5285,9 +5428,10 @@
             document.getElementById('backupModal').classList.add('hidden');
             renderAll();
             showToast(t('importBackup'), 'live');
-          } catch (_) { showToast('Invalid JSON', 'danger'); }
+          } catch (_) { showToast('配置文件格式无效', 'danger'); }
         };
         r.readAsText(f, 'utf-8');
+        e.target.value = '';
       });
 
       // ===== 分区边框颜色 & 恢复默认分区大小 & 3 条拖拽分隔线 =====
@@ -5398,6 +5542,16 @@
           if (state.timer.color !== 'red') state.timer.color = 'custom';
           renderCockpitTimerOnly();
           sendTimerCmd({ type: 'set_color', color: hex });
+        } else if (e.target.id === 'tmCustomMsgColor') {
+          const hex = e.target.value;
+          state.timer.messageColor = hex;
+          syncTimerPanelInPlace();
+          sendTimerCmd({ type: 'set_message_color', color: hex });
+        } else if (e.target.id === 'tmCustomProgColor') {
+          const hex = e.target.value;
+          state.timer.progressColor = hex;
+          syncTimerPanelInPlace();
+          sendTimerCmd({ type: 'set_progress_color', color: hex });
         }
       });
 
@@ -5423,6 +5577,33 @@
           if (state.timer.color !== 'red') state.timer.color = hex ? 'custom' : 'normal';
           renderCockpitTimerOnly();
           sendTimerCmd({ type: 'set_color', color: hex });
+          return;
+        }
+
+        const tmMsgColorEl = e.target.closest('[data-tm-msg-color]');
+        if (tmMsgColorEl) {
+          const hex = tmMsgColorEl.getAttribute('data-tm-msg-color') || '#fbbf24';
+          state.timer.messageColor = hex;
+          syncTimerPanelInPlace();
+          sendTimerCmd({ type: 'set_message_color', color: hex });
+          return;
+        }
+
+        const tmProgColorEl = e.target.closest('[data-tm-prog-color]');
+        if (tmProgColorEl) {
+          const hex = tmProgColorEl.getAttribute('data-tm-prog-color') || '';
+          state.timer.progressColor = hex;
+          syncTimerPanelInPlace();
+          sendTimerCmd({ type: 'set_progress_color', color: hex });
+          return;
+        }
+
+        const tmClock = e.target.closest('[data-tm-clock]')?.getAttribute('data-tm-clock');
+        if (tmClock !== null && tmClock !== undefined) {
+          const show = tmClock === '1';
+          state.timer.showClock = show;
+          sendTimerCmd({ type: 'set_show_clock', show });
+          syncTimerPanelInPlace();
           return;
         }
 

@@ -85,7 +85,10 @@ class TimerEngine:
         self.warn_yellow_sec: int = 120    # 剩 2 分钟变琥珀黄（未自定义颜色时生效）
         self.warn_red_sec: int = 30        # 剩 30 秒变红
         self.message: str = ""
-        self.text_color: str = ""          # "" = 自动(白/黄/红)，或 "#rrggbb" 自定义颜色
+        self.text_color: str = ""          # "" = 自动(白/黄/红)，或 "#rrggbb" 自定义数字颜色
+        self.message_color: str = "#fbbf24"  # 消息文字颜色（默认琥珀金，可自定义）
+        self.progress_color: str = ""      # "" = 跟随数字色，或 "#rrggbb" 自定义进度条颜色
+        self.show_clock: bool = False      # 是否在右上角显示当前系统时间（默认关闭）
         self.visible: bool = True          # False = 纯黑待机
         self.window_open: bool = False     # 「输出」开关：默认关闭（灰色），点开变绿输出全屏大屏
         self.has_extended: bool = False    # 是否检测到扩展屏
@@ -165,6 +168,18 @@ class TimerEngine:
         with self._lock:
             self.text_color = normalize_hex_color(color)
 
+    def set_message_color(self, color: str) -> None:
+        with self._lock:
+            self.message_color = normalize_hex_color(color) or "#fbbf24"
+
+    def set_progress_color(self, color: str) -> None:
+        with self._lock:
+            self.progress_color = normalize_hex_color(color)
+
+    def set_show_clock(self, show: bool) -> None:
+        with self._lock:
+            self.show_clock = bool(show)
+
     def set_visible(self, visible: bool) -> None:
         with self._lock:
             self.visible = bool(visible)
@@ -211,6 +226,9 @@ class TimerEngine:
                 color = "normal"
                 display_hex = "#f8fafc"
 
+            msg_display_hex = self.message_color or "#fbbf24"
+            prog_display_hex = self.progress_color or display_hex
+
             progress = 0.0
             if self.duration_sec > 0:
                 progress = max(0.0, min(1.0, rem / self.duration_sec))
@@ -226,6 +244,12 @@ class TimerEngine:
                 "color": color,
                 "text_color": self.text_color,
                 "display_hex": display_hex,
+                "message_color": self.message_color,
+                "message_display_hex": msg_display_hex,
+                "progress_color": self.progress_color,
+                "progress_display_hex": prog_display_hex,
+                "show_clock": self.show_clock,
+                "system_time": time.strftime("%H:%M:%S"),
                 "progress": round(progress, 4),
                 "message": self.message,
                 "visible": self.visible,
@@ -306,6 +330,12 @@ class TimerWebSocketServer:
                     self.engine.set_message("")
                 elif mtype == "set_color":
                     self.engine.set_text_color(str(msg.get("color", "")))
+                elif mtype == "set_message_color":
+                    self.engine.set_message_color(str(msg.get("color", "")))
+                elif mtype == "set_progress_color":
+                    self.engine.set_progress_color(str(msg.get("color", "")))
+                elif mtype == "set_show_clock":
+                    self.engine.set_show_clock(bool(msg.get("show", False)))
                 elif mtype == "set_output":
                     self.engine.set_window_open(bool(msg.get("open", False)))
                 elif mtype == "set_visible":
@@ -376,6 +406,7 @@ def run_macos_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
         NSStatusBar,
         NSTextAlignmentCenter,
         NSTextAlignmentLeft,
+        NSTextAlignmentRight,
         NSTextField,
         NSVariableStatusItemLength,
         NSView,
@@ -524,6 +555,16 @@ def run_macos_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
                 pass
             objc.super(TimerFullscreenWindow, self).mouseDown_(event)
 
+        def rightMouseDown_(self, event: Any) -> None:  # noqa: N802
+            try:
+                engine.set_window_open(False)
+                self.orderOut_(None)
+                server.broadcast_now()
+                return
+            except Exception:
+                pass
+            objc.super(TimerFullscreenWindow, self).rightMouseDown_(event)
+
     big_win = TimerFullscreenWindow.alloc().initWithContentRect_styleMask_backing_defer_(
         frame, NSBorderlessWindowMask, NSBackingStoreBuffered, False
     )
@@ -537,11 +578,23 @@ def run_macos_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
     content = big_win.contentView()
     w, h = frame.size.width, frame.size.height
 
-    time_label = build_label(NSMakeRect(0, h * 0.36, w, h * 0.36), min(w * 0.22, h * 0.34), bold=True)
+    clock_label = build_label(
+        NSMakeRect(w * 0.68, h * 0.88, w * 0.28, h * 0.08),
+        max(18.0, min(w * 0.026, h * 0.044)),
+        bold=False,
+        align=NSTextAlignmentRight,
+    )
+    clock_label.setTextColor_(make_nscolor("#94a3b8", 0.92))
+    content.addSubview_(clock_label)
+
+    msg_label = build_label(NSMakeRect(w * 0.08, h * 0.69, w * 0.84, h * 0.14), min(w * 0.045, h * 0.072), bold=True)
+    content.addSubview_(msg_label)
+
+    time_label = build_label(NSMakeRect(0, h * 0.30, w, h * 0.36), min(w * 0.22, h * 0.34), bold=True)
     content.addSubview_(time_label)
 
     track_h = max(12, h * 0.018)
-    track_view = NSView.alloc().initWithFrame_(NSMakeRect(w * 0.12, h * 0.28, w * 0.76, track_h))
+    track_view = NSView.alloc().initWithFrame_(NSMakeRect(w * 0.12, h * 0.19, w * 0.76, track_h))
     track_view.setWantsLayer_(True)
     track_view.layer().setBackgroundColor_(NSColor.colorWithCalibratedWhite_alpha_(0.16, 1.0).CGColor())
     track_view.layer().setCornerRadius_(track_h / 2.0)
@@ -553,9 +606,6 @@ def run_macos_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
     fill_view.layer().setCornerRadius_(track_h / 2.0)
     track_view.addSubview_(fill_view)
 
-    msg_label = build_label(NSMakeRect(w * 0.08, h * 0.10, w * 0.84, h * 0.12), min(w * 0.042, h * 0.068), bold=True)
-    content.addSubview_(msg_label)
-
     def reposition_to_screen(scr: Any) -> None:
         if not scr:
             return
@@ -565,32 +615,35 @@ def run_macos_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
         fr = scr.frame()
         big_win.setFrame_display_(fr, True)
         nw, nh = fr.size.width, fr.size.height
-        time_label.setFrame_(NSMakeRect(0, nh * 0.36, nw, nh * 0.36))
+        clock_label.setFrame_(NSMakeRect(nw * 0.68, nh * 0.88, nw * 0.28, nh * 0.08))
+        clock_label.setFont_(make_mono_font(max(18.0, min(nw * 0.026, nh * 0.044)), False))
+        msg_label.setFrame_(NSMakeRect(nw * 0.08, nh * 0.69, nw * 0.84, nh * 0.14))
+        msg_label.setFont_(make_mono_font(min(nw * 0.045, nh * 0.072), True))
+        time_label.setFrame_(NSMakeRect(0, nh * 0.30, nw, nh * 0.36))
         time_label.setFont_(make_mono_font(min(nw * 0.22, nh * 0.34), True))
         bar_h = max(12, nh * 0.018)
-        track_view.setFrame_(NSMakeRect(nw * 0.12, nh * 0.28, nw * 0.76, bar_h))
-        msg_label.setFrame_(NSMakeRect(nw * 0.08, nh * 0.10, nw * 0.84, nh * 0.12))
+        track_view.setFrame_(NSMakeRect(nw * 0.12, nh * 0.19, nw * 0.76, bar_h))
 
     big_win.orderOut_(None)
 
     # ---------- 2. 主屏可缩放暗黑座舱预览窗 ----------
     primary = screens[0] if screens else NSScreen.mainScreen()
     pfr = primary.frame()
-    init_pw, init_ph = 600.0, 470.0
+    init_pw, init_ph = 640.0, 510.0
     px = pfr.origin.x + (pfr.size.width - init_pw) / 2.0
     py = pfr.origin.y + (pfr.size.height - init_ph) / 2.0
     preview_win = NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
         NSMakeRect(px, py, init_pw, init_ph), 15, NSBackingStoreBuffered, False
     )
     preview_win.setTitle_("演讲倒计时")
-    preview_win.setMinSize_(NSMakeSize(500.0, 410.0))
+    preview_win.setMinSize_(NSMakeSize(560.0, 450.0))
     preview_win.setReleasedWhenClosed_(False)
     preview_win.setBackgroundColor_(make_nscolor("#0b101b", 1.0))
 
     pcontent = preview_win.contentView()
-    DOCK_H = 212.0
+    DOCK_H = 248.0
 
-    # 顶部纯净全黑监看区（无任何左上角小字与待机文字）
+    # 顶部纯净全黑监看区（无任何多余状态文字）
     monitor_box = NSView.alloc().initWithFrame_(NSMakeRect(14, DOCK_H + 10, init_pw - 28, init_ph - DOCK_H - 22))
     monitor_box.setWantsLayer_(True)
     monitor_box.layer().setBackgroundColor_(NSColor.blackColor().CGColor())
@@ -599,10 +652,17 @@ def run_macos_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
     monitor_box.layer().setBorderColor_(make_nscolor("#1f3a52", 1.0).CGColor())
     pcontent.addSubview_(monitor_box)
 
-    p_time_label = build_label(NSMakeRect(0, 50, init_pw - 28, 90), 72.0, bold=True)
+    p_clock_label = build_label(NSMakeRect(init_pw - 180, 180, 140, 22), 13.0, bold=False, align=NSTextAlignmentRight)
+    p_clock_label.setTextColor_(make_nscolor("#94a3b8", 0.92))
+    monitor_box.addSubview_(p_clock_label)
+
+    p_msg_label = build_label(NSMakeRect(14, 145, init_pw - 56, 26), 14.0, bold=True)
+    monitor_box.addSubview_(p_msg_label)
+
+    p_time_label = build_label(NSMakeRect(0, 48, init_pw - 28, 90), 72.0, bold=True)
     monitor_box.addSubview_(p_time_label)
 
-    p_track = NSView.alloc().initWithFrame_(NSMakeRect(28, 42, init_pw - 84, 7))
+    p_track = NSView.alloc().initWithFrame_(NSMakeRect(28, 28, init_pw - 84, 7))
     p_track.setWantsLayer_(True)
     p_track.layer().setBackgroundColor_(make_nscolor("#1e293b", 1.0).CGColor())
     p_track.layer().setCornerRadius_(3.5)
@@ -614,16 +674,14 @@ def run_macos_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
     p_fill.layer().setCornerRadius_(3.5)
     p_track.addSubview_(p_fill)
 
-    p_msg_label = build_label(NSMakeRect(14, 10, init_pw - 56, 26), 14.0, bold=True)
-    monitor_box.addSubview_(p_msg_label)
-
     # 底部暗黑座舱操控区（与网页端 1:1 统一）
     dock_view = NSView.alloc().initWithFrame_(NSMakeRect(0, 0, init_pw, DOCK_H))
     pcontent.addSubview_(dock_view)
 
     win_shown_state = [False]
     output_btn_state = [None]
-    last_color_idx = [-1]
+    clock_btn_state = [None]
+    last_color_sig = [None]
     preview_on_top = [False]
 
     def update_output_btn_visual(is_on: bool) -> None:
@@ -635,15 +693,37 @@ def run_macos_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
         else:
             set_btn_style(btn_output, "○ 输出", "#242c38", "#94a3b8", "#3d4859", 1.2, 8.0, 14.5)
 
-    def update_color_dots_visual(cur_hex: str) -> None:
+    def update_clock_btn_visual(is_on: bool) -> None:
+        if clock_btn_state[0] == is_on:
+            return
+        clock_btn_state[0] = is_on
+        if is_on:
+            set_btn_style(btn_clock, "● 系统时间", "#10b981", "#ffffff", "#34d399", 1.2, 8.0, 13.0)
+        else:
+            set_btn_style(btn_clock, "○ 系统时间", "#242c38", "#94a3b8", "#3d4859", 1.2, 8.0, 13.0)
+
+    def _style_dot_group(btns: List[Any], cur_hex: str, default_fill: str = "#f8fafc") -> None:
         cur = (cur_hex or "").lower()
         for idx, (_cname, chex) in enumerate(COLOR_PRESETS):
             on = (chex.lower() == cur)
-            fill_hex = chex or "#f8fafc"
-            b = color_btns[idx]
+            fill_hex = chex or default_fill
+            b = btns[idx]
             b.layer().setBackgroundColor_(make_nscolor(fill_hex, 1.0).CGColor())
-            b.layer().setBorderWidth_(2.2 if on else 1.0)
+            b.layer().setBorderWidth_(2.0 if on else 1.0)
             b.layer().setBorderColor_(make_nscolor("#ffffff" if on else "#475569", 1.0).CGColor())
+
+    def update_all_color_dots(tc: str, mc: str, pc: str) -> None:
+        _style_dot_group(color_btns, tc, "#f8fafc")
+        _style_dot_group(msg_color_btns, mc, "#fbbf24")
+        _style_dot_group(prog_color_btns, pc, "#38bdf8")
+
+    def exit_fullscreen_now() -> None:
+        if engine.window_open or win_shown_state[0]:
+            engine.set_window_open(False)
+            win_shown_state[0] = False
+            big_win.orderOut_(None)
+            update_output_btn_visual(False)
+            server.broadcast_now()
 
     class TimerMenuDelegate(NSObject):
         def copyAddr_(self, _sender: Any) -> None:
@@ -676,6 +756,12 @@ def run_macos_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
                 big_win.orderOut_(None)
                 win_shown_state[0] = False
             update_output_btn_visual(new_open)
+            server.broadcast_now()
+
+        def toggleShowClock_(self, _sender: Any) -> None:
+            new_show = not engine.show_clock
+            engine.set_show_clock(new_show)
+            update_clock_btn_visual(new_show)
             server.broadcast_now()
 
         def selectScreen_(self, sender: Any) -> None:
@@ -727,7 +813,22 @@ def run_macos_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
             idx = int(sender.tag())
             if 0 <= idx < len(COLOR_PRESETS):
                 engine.set_text_color(COLOR_PRESETS[idx][1])
-                update_color_dots_visual(COLOR_PRESETS[idx][1])
+                update_all_color_dots(engine.text_color, engine.message_color, engine.progress_color)
+                server.broadcast_now()
+
+        def actPickMsgColor_(self, sender: Any) -> None:
+            idx = int(sender.tag())
+            if 0 <= idx < len(COLOR_PRESETS):
+                chex = COLOR_PRESETS[idx][1] or "#ffffff"
+                engine.set_message_color(chex)
+                update_all_color_dots(engine.text_color, engine.message_color, engine.progress_color)
+                server.broadcast_now()
+
+        def actPickProgColor_(self, sender: Any) -> None:
+            idx = int(sender.tag())
+            if 0 <= idx < len(COLOR_PRESETS):
+                engine.set_progress_color(COLOR_PRESETS[idx][1])
+                update_all_color_dots(engine.text_color, engine.message_color, engine.progress_color)
                 server.broadcast_now()
 
         def actSendMsg_(self, _sender: Any) -> None:
@@ -758,50 +859,88 @@ def run_macos_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
                 else:
                     big_win.orderOut_(None)
             update_output_btn_visual(want_open)
+            update_clock_btn_visual(bool(snap.get("show_clock", False)))
 
             alpha = 1.0
             if snap["is_overtime"] and snap["overtime_mode"] == "blink":
                 alpha = 0.42 + 0.58 * (0.5 + 0.5 * math.sin(time.monotonic() * 2.4))
             c = make_nscolor(snap["display_hex"], alpha)
+            mc = make_nscolor(snap["message_display_hex"], 1.0)
+            pc = make_nscolor(snap["progress_display_hex"], alpha)
+            clk_txt = snap["system_time"] if snap.get("show_clock") else ""
 
             # 更新大屏窗口
             if want_open:
                 if not snap["visible"]:
                     time_label.setStringValue_("")
                     msg_label.setStringValue_("")
+                    clock_label.setStringValue_("")
                     track_view.setHidden_(True)
                 else:
                     track_view.setHidden_(False)
+                    clock_label.setStringValue_(clk_txt)
                     time_label.setStringValue_(snap["formatted"])
-                    msg_label.setStringValue_(snap["message"])
                     time_label.setTextColor_(c)
+                    msg_label.setStringValue_(snap["message"])
+                    msg_label.setTextColor_(mc)
                     bar_w = track_view.frame().size.width * snap["progress"]
                     bar_h = track_view.frame().size.height
                     fill_view.setFrame_(NSMakeRect(0, 0, max(0.0, bar_w), bar_h))
-                    fill_view.layer().setBackgroundColor_(c.CGColor())
+                    fill_view.layer().setBackgroundColor_(pc.CGColor())
 
             # 更新主屏预览窗（纯黑无杂字）
             if preview_win.isVisible():
                 if not snap["visible"]:
                     p_time_label.setStringValue_("")
                     p_msg_label.setStringValue_("")
+                    p_clock_label.setStringValue_("")
                     p_track.setHidden_(True)
                 else:
                     p_track.setHidden_(False)
+                    p_clock_label.setStringValue_(clk_txt)
                     p_time_label.setStringValue_(snap["formatted"])
                     p_time_label.setTextColor_(c)
                     p_msg_label.setStringValue_(snap["message"])
+                    p_msg_label.setTextColor_(mc)
                     pw_bar = p_track.frame().size.width * snap["progress"]
                     ph_bar = p_track.frame().size.height
                     p_fill.setFrame_(NSMakeRect(0, 0, max(0.0, pw_bar), ph_bar))
-                    p_fill.layer().setBackgroundColor_(c.CGColor())
-                cur_tc = snap.get("text_color", "")
-                if last_color_idx[0] != cur_tc:
-                    last_color_idx[0] = cur_tc
-                    update_color_dots_visual(cur_tc)
+                    p_fill.layer().setBackgroundColor_(pc.CGColor())
+                sig = (snap.get("text_color", ""), snap.get("message_color", ""), snap.get("progress_color", ""))
+                if last_color_sig[0] != sig:
+                    last_color_sig[0] = sig
+                    update_all_color_dots(*sig)
 
     delegate = TimerMenuDelegate.alloc().init()
     preview_win.setDelegate_(delegate)
+
+    # 注册本地 + 全局快捷键：全屏输出时按 Esc 或 F11 随时立刻退出全屏
+    try:
+        from AppKit import NSEvent, NSKeyDownMask
+
+        def _handle_local_key(event: Any) -> Any:
+            try:
+                kc = int(event.keyCode())
+                if engine.window_open and kc in (53, 103):  # Esc / F11
+                    exit_fullscreen_now()
+                    return None
+            except Exception:
+                pass
+            return event
+
+        def _handle_global_key(event: Any) -> None:
+            try:
+                kc = int(event.keyCode())
+                if engine.window_open and kc in (53, 103):  # Esc / F11
+                    exit_fullscreen_now()
+            except Exception:
+                pass
+
+        local_mon = NSEvent.addLocalMonitorForEventsMatchingMask_handler_(NSKeyDownMask, _handle_local_key)
+        global_mon = NSEvent.addGlobalMonitorForEventsMatchingMask_handler_(NSKeyDownMask, _handle_global_key)
+        _MAC_TIMER_REFS.extend([local_mon, global_mon])
+    except Exception:
+        pass
 
     # Row 1: 5 / 10 / 20 / 30 分
     preset_row1 = [make_dark_btn(f"{m}分", "actPresetMin:", delegate, tag=m, font_sz=14.0) for m in (5, 10, 20, 30)]
@@ -819,32 +958,40 @@ def run_macos_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
     btn_set_custom = make_dark_btn("设定", "actSetCustomMin:", delegate, bg_hex="#0c2d48", fg_hex="#38bdf8", border_hex="#0284c7", font_sz=13.5)
     dock_view.addSubview_(btn_set_custom)
 
-    # Row 3: -1分 / +1分 + 数字色（6 个彩色圆点）
+    # Row 3: -1分 / +1分 + 「系统时间」开关
     btn_sub_min = make_dark_btn("-1分", "actSubMin:", delegate, font_sz=13.5)
     btn_add_min = make_dark_btn("+1分", "actAddMin:", delegate, font_sz=13.5)
+    btn_clock = make_dark_btn("○ 系统时间", "toggleShowClock:", delegate, bg_hex="#242c38", fg_hex="#94a3b8", border_hex="#3d4859", font_sz=13.0)
     dock_view.addSubview_(btn_sub_min)
     dock_view.addSubview_(btn_add_min)
+    dock_view.addSubview_(btn_clock)
 
-    color_lbl = build_label(NSMakeRect(0, 0, 50, 22), 13.0, bold=True, align=NSTextAlignmentLeft)
-    color_lbl.setStringValue_("数字色:")
-    color_lbl.setTextColor_(make_nscolor("#94a3b8", 1.0))
-    dock_view.addSubview_(color_lbl)
+    # Row 4: 三组颜色自定义（数字色 / 消息色 / 进度色）
+    def make_color_group(title: str, action: str) -> Tuple[Any, List[Any]]:
+        lbl = build_label(NSMakeRect(0, 0, 36, 20), 11.5, bold=True, align=NSTextAlignmentLeft)
+        lbl.setStringValue_(title)
+        lbl.setTextColor_(make_nscolor("#94a3b8", 1.0))
+        dock_view.addSubview_(lbl)
+        btns = []
+        for idx, _p in enumerate(COLOR_PRESETS):
+            cb = NSButton.alloc().initWithFrame_(NSMakeRect(0, 0, 18, 18))
+            cb.setTitle_("")
+            cb.setBordered_(False)
+            cb.setWantsLayer_(True)
+            cb.layer().setCornerRadius_(9.0)
+            cb.setTarget_(delegate)
+            cb.setAction_(action)
+            cb.setTag_(idx)
+            dock_view.addSubview_(cb)
+            btns.append(cb)
+        return lbl, btns
 
-    color_btns = []
-    for idx, (_cname, chex) in enumerate(COLOR_PRESETS):
-        cb = NSButton.alloc().initWithFrame_(NSMakeRect(0, 0, 22, 22))
-        cb.setTitle_("")
-        cb.setBordered_(False)
-        cb.setWantsLayer_(True)
-        cb.layer().setCornerRadius_(11.0)
-        cb.setTarget_(delegate)
-        cb.setAction_("actPickColor:")
-        cb.setTag_(idx)
-        dock_view.addSubview_(cb)
-        color_btns.append(cb)
-    update_color_dots_visual("")
+    color_lbl, color_btns = make_color_group("数字:", "actPickColor:")
+    msg_color_lbl, msg_color_btns = make_color_group("消息:", "actPickMsgColor:")
+    prog_color_lbl, prog_color_btns = make_color_group("进度:", "actPickProgColor:")
+    update_all_color_dots(engine.text_color, engine.message_color, engine.progress_color)
 
-    # Row 4: 主控突出大键（▶ 开始 / ⏸ 暂停 / ↺ 重置 / ○ 输出）
+    # Row 5: 主控突出大键（▶ 开始 / ⏸ 暂停 / ↺ 重置 / ○ 输出）
     btn_start = make_dark_btn("▶ 开始", "actStart:", delegate, bg_hex="#10b981", fg_hex="#ffffff", border_hex="#34d399", font_sz=15.0)
     btn_pause = make_dark_btn("⏸ 暂停", "actPause:", delegate, bg_hex="#263348", fg_hex="#f8fafc", border_hex="#3d506b", font_sz=15.0)
     btn_reset = make_dark_btn("↺ 重置", "actStop:", delegate, bg_hex="#3b1622", fg_hex="#fb7185", border_hex="#be123c", font_sz=15.0)
@@ -853,7 +1000,7 @@ def run_macos_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
     for b in ctrl_btns:
         dock_view.addSubview_(b)
 
-    # Row 5: 纯空白发文字框 + 发送 + 清除
+    # Row 6: 纯空白发文字框 + 发送 + 清除
     msg_input = make_dark_input(NSMakeRect(14, 12, 340, 32), text="", align=NSTextAlignmentLeft, font_sz=13.5)
     msg_input.setTarget_(delegate)
     msg_input.setAction_("actSendMsg:")
@@ -867,54 +1014,63 @@ def run_macos_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
     def layout_preview() -> None:
         bf = pcontent.bounds()
         cw, ch = bf.size.width, bf.size.height
-        mon_h = max(130.0, ch - DOCK_H - 22.0)
+        mon_h = max(140.0, ch - DOCK_H - 22.0)
         mon_w = max(260.0, cw - 28.0)
         monitor_box.setFrame_(NSMakeRect(14, DOCK_H + 10, mon_w, mon_h))
 
-        t_font = max(36.0, min(mon_w * 0.165, mon_h * 0.44))
-        p_time_label.setFont_(make_mono_font(t_font, True))
-        p_time_label.setFrame_(NSMakeRect(8, mon_h * 0.30, mon_w - 16, mon_h * 0.48))
+        # 监看区排版：右上系统时间、上方消息、中间数字、下方进度条
+        clk_font = max(11.0, min(mon_w * 0.025, mon_h * 0.085))
+        p_clock_label.setFont_(make_mono_font(clk_font, False))
+        p_clock_label.setFrame_(NSMakeRect(mon_w - 130, mon_h - max(24.0, clk_font + 10), 118, max(20.0, clk_font + 6)))
 
-        p_track.setFrame_(NSMakeRect(28, mon_h * 0.21, max(80.0, mon_w - 56), 7))
         m_font = max(13.0, min(mon_w * 0.042, mon_h * 0.12))
         p_msg_label.setFont_(make_mono_font(m_font, True))
-        p_msg_label.setFrame_(NSMakeRect(14, 8, mon_w - 28, max(24.0, mon_h * 0.14)))
+        p_msg_label.setFrame_(NSMakeRect(14, mon_h * 0.72, mon_w - 28, max(24.0, mon_h * 0.16)))
+
+        t_font = max(36.0, min(mon_w * 0.165, mon_h * 0.44))
+        p_time_label.setFont_(make_mono_font(t_font, True))
+        p_time_label.setFrame_(NSMakeRect(8, mon_h * 0.24, mon_w - 16, mon_h * 0.48))
+
+        p_track.setFrame_(NSMakeRect(28, mon_h * 0.14, max(80.0, mon_w - 56), 7))
 
         dock_view.setFrame_(NSMakeRect(0, 0, cw, DOCK_H))
         gap = 8.0
         pad = 14.0
         col_w = (cw - pad * 2.0 - gap * 3.0) / 4.0
 
-        # Row 1 (y=172): 5/10/20/30分
+        # Row 1 (y=206): 5/10/20/30分
         for i, b in enumerate(preset_row1):
-            b.setFrame_(NSMakeRect(pad + i * (col_w + gap), 172, col_w, 34))
+            b.setFrame_(NSMakeRect(pad + i * (col_w + gap), 206, col_w, 34))
 
-        # Row 2 (y=132): 40/50/60分 + 紧凑自定义[15][设定]
+        # Row 2 (y=166): 40/50/60分 + 紧凑自定义[15][设定]
         for i, b in enumerate(preset_row2):
-            b.setFrame_(NSMakeRect(pad + i * (col_w + gap), 132, col_w, 34))
+            b.setFrame_(NSMakeRect(pad + i * (col_w + gap), 166, col_w, 34))
         c4_x = pad + 3.0 * (col_w + gap)
         set_w = min(56.0, col_w * 0.48)
         inp_w = max(36.0, col_w - set_w - 5.0)
-        custom_min_input.setFrame_(NSMakeRect(c4_x, 134, inp_w, 30))
-        btn_set_custom.setFrame_(NSMakeRect(c4_x + inp_w + 5.0, 132, set_w, 34))
+        custom_min_input.setFrame_(NSMakeRect(c4_x, 168, inp_w, 30))
+        btn_set_custom.setFrame_(NSMakeRect(c4_x + inp_w + 5.0, 166, set_w, 34))
 
-        # Row 3 (y=94): -1分 / +1分 + 数字色 6 圆点
-        btn_sub_min.setFrame_(NSMakeRect(pad, 94, col_w, 32))
-        btn_add_min.setFrame_(NSMakeRect(pad + col_w + gap, 94, col_w, 32))
-        dot_sz = 22.0
-        dot_gap = 7.0
-        dots_total = len(color_btns) * dot_sz + (len(color_btns) - 1) * dot_gap
-        lbl_w = 50.0
-        right_block_x = max(pad + (col_w + gap) * 2.0 + 4.0, cw - pad - dots_total - lbl_w - 4.0)
-        color_lbl.setFrame_(NSMakeRect(right_block_x, 99, lbl_w, 22))
-        for i, b in enumerate(color_btns):
-            b.setFrame_(NSMakeRect(right_block_x + lbl_w + 4.0 + i * (dot_sz + dot_gap), 99, dot_sz, dot_sz))
+        # Row 3 (y=128): -1分 / +1分 + 「系统时间」开关
+        btn_sub_min.setFrame_(NSMakeRect(pad, 128, col_w, 32))
+        btn_add_min.setFrame_(NSMakeRect(pad + col_w + gap, 128, col_w, 32))
+        btn_clock.setFrame_(NSMakeRect(pad + (col_w + gap) * 3.0, 128, col_w, 32))
 
-        # Row 4 (y=48): ▶ 开始 / ⏸ 暂停 / ↺ 重置 / ○ 输出
+        # Row 4 (y=94): 三组颜色自定义（数字 / 消息 / 进度）等分三栏
+        grp_w = (cw - pad * 2.0 - gap * 2.0) / 3.0
+        dot_sz = 18.0
+        dot_gap = max(3.0, min(5.0, (grp_w - 38.0 - 6.0 * dot_sz) / 5.0))
+        for gi, (lbl, btns) in enumerate([(color_lbl, color_btns), (msg_color_lbl, msg_color_btns), (prog_color_lbl, prog_color_btns)]):
+            gx = pad + gi * (grp_w + gap)
+            lbl.setFrame_(NSMakeRect(gx, 95, 34, 20))
+            for di, b in enumerate(btns):
+                b.setFrame_(NSMakeRect(gx + 35 + di * (dot_sz + dot_gap), 96, dot_sz, dot_sz))
+
+        # Row 5 (y=48): ▶ 开始 / ⏸ 暂停 / ↺ 重置 / ○ 输出
         for i, b in enumerate(ctrl_btns):
             b.setFrame_(NSMakeRect(pad + i * (col_w + gap), 48, col_w, 38))
 
-        # Row 5 (y=10): 纯空白发文字框 + 发送 + 清除
+        # Row 6 (y=10): 纯空白发文字框 + 发送 + 清除
         btn_clr_msg.setFrame_(NSMakeRect(cw - pad - 58, 10, 58, 32))
         btn_send_msg.setFrame_(NSMakeRect(cw - pad - 58 - 6 - 58, 10, 58, 32))
         msg_input.setFrame_(NSMakeRect(pad, 11, max(120.0, cw - pad * 2.0 - 128), 30))
@@ -952,7 +1108,7 @@ def run_macos_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
     menu.addItem_(NSMenuItem.separatorItem())
 
     win_item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
-        "切换输出（按 Esc 或双击退出全屏）", "toggleWindowOpen:", ""
+        "切换输出（Esc / F11 / 双击退出全屏）", "toggleWindowOpen:", ""
     )
     win_item.setTarget_(delegate)
     menu.addItem_(win_item)
@@ -977,11 +1133,11 @@ def run_macos_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
     )
     _MAC_TIMER_REFS.extend([
         big_win, preview_win, status_item, menu, delegate, ui_timer,
-        time_label, track_view, fill_view, msg_label,
-        monitor_box, p_time_label, p_track, p_fill, p_msg_label,
-        dock_view, custom_min_input, btn_set_custom, btn_sub_min, btn_add_min,
-        msg_input, btn_send_msg, btn_clr_msg, color_lbl,
-        *preset_row1, *preset_row2, *ctrl_btns, *color_btns,
+        clock_label, time_label, track_view, fill_view, msg_label,
+        monitor_box, p_clock_label, p_time_label, p_track, p_fill, p_msg_label,
+        dock_view, custom_min_input, btn_set_custom, btn_sub_min, btn_add_min, btn_clock,
+        msg_input, btn_send_msg, btn_clr_msg, color_lbl, msg_color_lbl, prog_color_lbl,
+        *preset_row1, *preset_row2, *ctrl_btns, *color_btns, *msg_color_btns, *prog_color_btns,
     ])
     app.run()
 
@@ -1017,8 +1173,8 @@ def run_windows_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
     # ---------- 1. 主屏可缩放预览窗（标题简洁：演讲倒计时） ----------
     root = tk.Tk()
     root.title("演讲倒计时")
-    root.geometry("600x470")
-    root.minsize(500, 410)
+    root.geometry("660x520")
+    root.minsize(580, 460)
     root.configure(bg="#0b101b")
 
     def on_preview_close() -> None:
@@ -1026,7 +1182,7 @@ def run_windows_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
 
     root.protocol("WM_DELETE_WINDOW", on_preview_close)
 
-    # 顶部纯净全黑监看画布（无任何左上角小字与待机文字）
+    # 顶部纯净全黑监看画布（无任何多余状态文字）
     p_canvas = tk.Canvas(root, bg="#000000", highlightthickness=1, highlightbackground="#1f3a52")
     p_canvas.pack(fill="both", expand=True, padx=12, pady=(12, 8))
 
@@ -1075,6 +1231,10 @@ def run_windows_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
         engine.set_window_open(new_open)
         server.broadcast_now()
 
+    def do_toggle_clock() -> None:
+        engine.set_show_clock(not engine.show_clock)
+        server.broadcast_now()
+
     top_var = tk.BooleanVar(value=False)
 
     def do_toggle_top() -> None:
@@ -1109,35 +1269,17 @@ def run_windows_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
         padx=8, pady=5, cursor="hand2", command=do_set_custom,
     ).pack(side="right", padx=(0, 2), pady=2)
 
-    # Row 3: -1分 / +1分 + 数字色
+    # Row 3: -1分 / +1分 + 「系统时间」开关 + 置顶
     r_mid = tk.Frame(dock, bg="#0b101b")
-    r_mid.pack(fill="x", pady=(0, 7))
+    r_mid.pack(fill="x", pady=(0, 6))
     tk.Button(r_mid, text="-1分", command=lambda: do_adj(-60), **btn_style).pack(side="left", padx=(0, 5))
     tk.Button(r_mid, text="+1分", command=lambda: do_adj(60), **btn_style).pack(side="left", padx=(0, 10))
-    tk.Label(r_mid, text="数字色:", bg="#0b101b", fg="#94a3b8", font=("Microsoft YaHei UI", 9, "bold")).pack(side="left", padx=(0, 4))
-
-    def pick_preset_color(hx: str) -> None:
-        engine.set_text_color(hx)
-        server.broadcast_now()
-
-    def pick_custom_color() -> None:
-        res = colorchooser.askcolor(title="选择倒计时显示颜色", initialcolor=engine.text_color or "#38bdf8")
-        if res and res[1]:
-            engine.set_text_color(res[1])
-            server.broadcast_now()
-
-    for _cname, chex in COLOR_PRESETS:
-        sw_bg = chex or "#f8fafc"
-        tk.Button(
-            r_mid, text="●", bg="#0b101b", fg=sw_bg, activebackground="#1a2538",
-            activeforeground=sw_bg, relief="flat", font=("Microsoft YaHei UI", 13, "bold"),
-            padx=3, pady=0, cursor="hand2", command=lambda h=chex: pick_preset_color(h),
-        ).pack(side="left", padx=1)
-    tk.Button(
-        r_mid, text="自定义", bg="#1e293b", fg="#e2e8f0", relief="flat",
-        font=("Microsoft YaHei UI", 8, "bold"), padx=6, pady=3, cursor="hand2",
-        command=pick_custom_color,
-    ).pack(side="left", padx=(4, 0))
+    btn_win_clock = tk.Button(
+        r_mid, text="○ 系统时间", bg="#242c38", fg="#94a3b8", activebackground="#334155",
+        activeforeground="#ffffff", relief="flat", highlightthickness=1, highlightbackground="#3d4859",
+        font=("Microsoft YaHei UI", 9, "bold"), padx=10, pady=5, cursor="hand2", command=do_toggle_clock,
+    )
+    btn_win_clock.pack(side="left", padx=(0, 8))
     tk.Checkbutton(
         r_mid, text="置顶", variable=top_var, command=do_toggle_top,
         bg="#0b101b", fg="#cbd5e1", selectcolor="#1a2538",
@@ -1145,7 +1287,63 @@ def run_windows_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
         font=("Microsoft YaHei UI", 9),
     ).pack(side="right")
 
-    # Row 4: 主控突出大键（▶ 开始 / ⏸ 暂停 / ↺ 重置 / ○ 输出）
+    # Row 4: 三组颜色自定义（数字色 / 消息色 / 进度色）
+    r_colors = tk.Frame(dock, bg="#0b101b")
+    r_colors.pack(fill="x", pady=(0, 7))
+    for i in range(3):
+        r_colors.columnconfigure(i, weight=1, uniform="cgrp")
+
+    def build_color_group(col_idx: int, label_txt: str, on_pick: Any, on_custom: Any, default_dot: str) -> None:
+        fr = tk.Frame(r_colors, bg="#0b101b")
+        fr.grid(row=0, column=col_idx, sticky="w", padx=(0 if col_idx == 0 else 6, 0))
+        tk.Label(fr, text=label_txt, bg="#0b101b", fg="#94a3b8", font=("Microsoft YaHei UI", 8, "bold")).pack(side="left", padx=(0, 2))
+        for _cname, chex in COLOR_PRESETS:
+            sw_bg = chex or default_dot
+            tk.Button(
+                fr, text="●", bg="#0b101b", fg=sw_bg, activebackground="#1a2538",
+                activeforeground=sw_bg, relief="flat", font=("Microsoft YaHei UI", 11, "bold"),
+                padx=1, pady=0, cursor="hand2", command=lambda h=chex: on_pick(h),
+            ).pack(side="left")
+        tk.Button(
+            fr, text="自选", bg="#1e293b", fg="#cbd5e1", relief="flat",
+            font=("Microsoft YaHei UI", 8), padx=4, pady=1, cursor="hand2", command=on_custom,
+        ).pack(side="left", padx=(2, 0))
+
+    def pick_text_color(hx: str) -> None:
+        engine.set_text_color(hx)
+        server.broadcast_now()
+
+    def pick_text_custom() -> None:
+        res = colorchooser.askcolor(title="选择倒计时数字颜色", initialcolor=engine.text_color or "#38bdf8")
+        if res and res[1]:
+            engine.set_text_color(res[1])
+            server.broadcast_now()
+
+    def pick_msg_color(hx: str) -> None:
+        engine.set_message_color(hx or "#ffffff")
+        server.broadcast_now()
+
+    def pick_msg_custom() -> None:
+        res = colorchooser.askcolor(title="选择消息提示文字颜色", initialcolor=engine.message_color or "#fbbf24")
+        if res and res[1]:
+            engine.set_message_color(res[1])
+            server.broadcast_now()
+
+    def pick_prog_color(hx: str) -> None:
+        engine.set_progress_color(hx)
+        server.broadcast_now()
+
+    def pick_prog_custom() -> None:
+        res = colorchooser.askcolor(title="选择进度条颜色", initialcolor=engine.progress_color or "#38bdf8")
+        if res and res[1]:
+            engine.set_progress_color(res[1])
+            server.broadcast_now()
+
+    build_color_group(0, "数字:", pick_text_color, pick_text_custom, "#f8fafc")
+    build_color_group(1, "消息:", pick_msg_color, pick_msg_custom, "#fbbf24")
+    build_color_group(2, "进度:", pick_prog_color, pick_prog_custom, "#38bdf8")
+
+    # Row 5: 主控突出大键（▶ 开始 / ⏸ 暂停 / ↺ 重置 / ○ 输出）
     r_ctrl = tk.Frame(dock, bg="#0b101b")
     r_ctrl.pack(fill="x", pady=(0, 7))
     for i in range(4):
@@ -1172,7 +1370,7 @@ def run_windows_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
     )
     btn_win_output.grid(row=0, column=3, sticky="ew", padx=(4, 0))
 
-    # Row 5: 纯空白发文字框 + 发送 + 清除
+    # Row 6: 纯空白发文字框 + 发送 + 清除
     r_msg = tk.Frame(dock, bg="#0b101b")
     r_msg.pack(fill="x")
     msg_entry = tk.Entry(
@@ -1213,6 +1411,8 @@ def run_windows_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
     engine.set_window_open(False)
     win_shown_state = [False]
     win_out_visual = [None]
+    win_clk_visual = [None]
+    last_open_ts = [0.0]
 
     def apply_monitor(idx: int) -> None:
         if monitors:
@@ -1226,21 +1426,33 @@ def run_windows_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
     big_win.withdraw()
 
     def hide_big_window(_event: Any = None) -> None:
-        engine.set_window_open(False)
-        win_shown_state[0] = False
-        big_win.withdraw()
-        server.broadcast_now()
+        if engine.window_open or win_shown_state[0]:
+            engine.set_window_open(False)
+            win_shown_state[0] = False
+            big_win.withdraw()
+            server.broadcast_now()
 
     def quit_all(_event: Any = None) -> None:
         server.request_stop()
         root.destroy()
 
+    # 预览窗与全屏窗双端绑定 Esc / F11 / 双击 / 右键退出全屏
     big_win.bind("<Escape>", hide_big_window)
+    big_win.bind("<F11>", hide_big_window)
     big_win.bind("<Alt-F4>", quit_all)
+    root.bind("<Escape>", hide_big_window)
+    root.bind("<F11>", hide_big_window)
 
     big_canvas = tk.Canvas(big_win, bg="#000000", highlightthickness=0)
     big_canvas.pack(fill="both", expand=True)
     big_canvas.bind("<Double-Button-1>", hide_big_window)
+    big_canvas.bind("<Button-3>", hide_big_window)
+
+    try:
+        import ctypes as _win_ctypes
+        _get_async_key = _win_ctypes.windll.user32.GetAsyncKeyState
+    except Exception:
+        _get_async_key = None
 
     def resolve_tk_fg(snap: Dict[str, Any]) -> str:
         if snap["is_overtime"] and snap["overtime_mode"] == "blink":
@@ -1259,38 +1471,68 @@ def run_windows_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
             return
 
         fg = resolve_tk_fg(snap)
+        msg_fg = snap.get("message_display_hex") or "#fbbf24"
+        prog_fg = snap.get("progress_display_hex") or fg
+
+        # 右上角柔和系统时间（开启开关时显示）
+        if snap.get("show_clock"):
+            clk_px = max(11 if is_preview else 20, int(min(w * 0.024, h * (0.08 if is_preview else 0.04))))
+            pad_x = max(12, int(w * 0.03))
+            pad_y = max(8, int(h * 0.04))
+            cv.create_text(
+                w - pad_x, pad_y,
+                anchor="ne",
+                text=snap.get("system_time", ""),
+                fill="#94a3b8",
+                font=("Consolas", clk_px, "bold"),
+            )
+
+        # 上方区域：自定义颜色消息文字提示
+        if snap["message"]:
+            msg_px = max(12 if is_preview else 24, int(min(w * 0.042, h * (0.11 if is_preview else 0.068))))
+            cv.create_text(
+                w // 2, int(h * 0.21),
+                text=snap["message"],
+                fill=msg_fg,
+                font=("Microsoft YaHei UI", msg_px, "bold"),
+            )
+
+        # 中央区域：超大倒计时数字
         scale_w = 0.165 if is_preview else 0.18
         font_px = max(30 if is_preview else 48, int(min(w * scale_w, h * (0.42 if is_preview else 0.34))))
         cv.create_text(
-            w // 2, int(h * 0.44),
+            w // 2, int(h * 0.51),
             text=snap["formatted"],
             fill=fg,
             font=("Consolas", font_px, "bold"),
         )
 
+        # 下方区域：自定义颜色进度条
         bx1, bx2 = int(w * (0.08 if is_preview else 0.12)), int(w * (0.92 if is_preview else 0.88))
-        by1 = int(h * 0.72)
+        by1 = int(h * 0.77)
         by2 = by1 + max(6 if is_preview else 10, int(h * 0.022))
         cv.create_rectangle(bx1, by1, bx2, by2, fill="#1e293b", outline="")
         fill_x = bx1 + int((bx2 - bx1) * snap["progress"])
         if fill_x > bx1:
-            cv.create_rectangle(bx1, by1, fill_x, by2, fill=fg, outline="")
-
-        if snap["message"]:
-            msg_px = max(12 if is_preview else 22, int(min(w * 0.042, h * (0.11 if is_preview else 0.065))))
-            cv.create_text(
-                w // 2, int(h * 0.86),
-                text=snap["message"],
-                fill="#ffffff",
-                font=("Microsoft YaHei UI", msg_px, "bold"),
-            )
+            cv.create_rectangle(bx1, by1, fill_x, by2, fill=prog_fg, outline="")
 
     def refresh_ui() -> None:
+        # 全局快捷键监听：全屏输出开启时，按 Esc 或 F11 无论焦点在哪都立即退出全屏
+        if engine.window_open and _get_async_key is not None and (time.monotonic() - last_open_ts[0] > 0.35):
+            try:
+                esc_down = bool(_get_async_key(0x1B) & 0x8000)   # VK_ESCAPE
+                f11_down = bool(_get_async_key(0x7A) & 0x8000)   # VK_F11
+                if esc_down or f11_down:
+                    hide_big_window()
+            except Exception:
+                pass
+
         snap = engine.snapshot()
         want_open = bool(snap.get("window_open", False))
         if want_open != win_shown_state[0]:
             win_shown_state[0] = want_open
             if want_open:
+                last_open_ts[0] = time.monotonic()
                 apply_monitor(engine.screen_index)
                 big_win.deiconify()
                 big_win.lift()
@@ -1303,6 +1545,14 @@ def run_windows_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
                 btn_win_output.configure(text="● 输出", bg="#10b981", fg="#ffffff", highlightbackground="#34d399")
             else:
                 btn_win_output.configure(text="○ 输出", bg="#242c38", fg="#94a3b8", highlightbackground="#3d4859")
+
+        want_clk = bool(snap.get("show_clock", False))
+        if win_clk_visual[0] != want_clk:
+            win_clk_visual[0] = want_clk
+            if want_clk:
+                btn_win_clock.configure(text="● 系统时间", bg="#10b981", fg="#ffffff", highlightbackground="#34d399")
+            else:
+                btn_win_clock.configure(text="○ 系统时间", bg="#242c38", fg="#94a3b8", highlightbackground="#3d4859")
 
         if want_open:
             draw_stage(big_canvas, snap, is_preview=False)
@@ -1356,7 +1606,7 @@ def run_windows_app(engine: TimerEngine, server: TimerWebSocketServer) -> None:
             items = [
                 pystray.MenuItem(f"地址: {get_local_ip()}:{WS_PORT}（复制）", copy_ip),
                 pystray.MenuItem("显示 / 隐藏预览窗", toggle_preview),
-                pystray.MenuItem("切换输出（Esc / 双击隐藏）", toggle_win),
+                pystray.MenuItem("切换输出（Esc / F11 / 双击退出全屏）", toggle_win),
                 pystray.Menu.SEPARATOR,
             ]
             for i, mon in enumerate(monitors):
