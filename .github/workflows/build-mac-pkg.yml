@@ -32,7 +32,7 @@ permissions:
 jobs:
   build-mac-arm64:
     name: Build ShowAgentMac Native Apple Silicon (M1/M2/M3/M4 · Instant-Launch)
-    runs-on: macos-15
+    runs-on: macos-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -59,12 +59,13 @@ jobs:
           p.write_text(p.read_text(encoding="utf-8").replace("PREFER_KEYCODE_JUMP = False", "PREFER_KEYCODE_JUMP = True", 1), encoding="utf-8")
           '
 
-      - name: Compile ShowAgentMac (Native arm64 · --onedir Instant-Launch)
+      - name: Compile ShowAgentMac (Native arm64 · --windowed --onedir Instant-Launch)
         run: |
           "$VENV_PY" -m py_compile vicreo_style_listener_mac.py
           .venv_arm64/bin/pyinstaller \
             --noconfirm \
             --clean \
+            --windowed \
             --onedir \
             --name ShowAgentMac \
             --add-data "PPT+Keynote_远程控制.html:." \
@@ -74,7 +75,7 @@ jobs:
             --hidden-import objc \
             --hidden-import PIL \
             vicreo_style_listener_mac.py
-          file dist/ShowAgentMac/ShowAgentMac
+          file dist/ShowAgentMac.app/Contents/MacOS/ShowAgentMac
 
       - name: Assemble ShowAgentMac-macOS-AppleSilicon.pkg (with Custom StarOrbit Icon)
         env:
@@ -139,7 +140,7 @@ jobs:
           p.write_text(p.read_text(encoding="utf-8").replace("PREFER_KEYCODE_JUMP = False", "PREFER_KEYCODE_JUMP = True", 1), encoding="utf-8")
           '
 
-      - name: Compile ShowAgentMac (x86_64 / macOS 10.13+ · --onedir Instant-Launch)
+      - name: Compile ShowAgentMac (x86_64 / macOS 10.13+ · --windowed --onedir Instant-Launch)
         env:
           MACOSX_DEPLOYMENT_TARGET: "10.13"
         run: |
@@ -147,6 +148,7 @@ jobs:
           .venv_uni/bin/pyinstaller \
             --noconfirm \
             --clean \
+            --windowed \
             --onedir \
             --name ShowAgentMac \
             --add-data "PPT+Keynote_远程控制.html:." \
@@ -156,7 +158,7 @@ jobs:
             --hidden-import objc \
             --hidden-import PIL \
             vicreo_style_listener_mac.py
-          file dist/ShowAgentMac/ShowAgentMac
+          file dist/ShowAgentMac.app/Contents/MacOS/ShowAgentMac
 
       - name: Assemble ShowAgentMac-macOS-Unified.pkg (with Custom StarOrbit Icon)
         env:

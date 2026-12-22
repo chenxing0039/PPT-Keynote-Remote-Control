@@ -22,6 +22,7 @@ COMPONENT_PLIST="$BUILD_STAGE/component.plist"
 PKG_FILENAME="${PKG_FILENAME:-${APP_NAME}-${ARCH_LABEL}.pkg}"
 OUT_PKG="$ROOT_DIR/${PKG_FILENAME}"
 OUT_APP="$ROOT_DIR/${APP_NAME}.app"
+OUT_APP_SRC="$DIST_DIR/${APP_NAME}.app"
 OUT_BIN="$DIST_DIR/${APP_NAME}"
 
 echo "============================================================"
@@ -33,25 +34,27 @@ if [[ "$(uname -s)" != "Darwin" ]]; then
   exit 1
 fi
 
-if [[ -d "$OUT_BIN" && -f "$OUT_BIN/${APP_NAME}" ]]; then
-  echo "[1/4] 检测到极速秒开 --onedir 目录产物，检查二进制架构..."
-  file "$OUT_BIN/${APP_NAME}"
+if [[ -d "$OUT_APP_SRC" && -f "$OUT_APP_SRC/Contents/MacOS/${APP_NAME}" ]]; then
+  echo "[1/4] 检测到极速秒开 --windowed --onedir .app 产物，检查二进制架构..."
+  file "$OUT_APP_SRC/Contents/MacOS/${APP_NAME}"
 elif [[ -f "$OUT_BIN" ]]; then
   echo "[1/4] 检查二进制架构..."
   file "$OUT_BIN"
 else
-  echo "[ERROR] 未找到 PyInstaller 编译产物: $OUT_BIN"
+  echo "[ERROR] 未找到 PyInstaller 编译产物: $OUT_APP_SRC 或 $OUT_BIN"
   exit 1
 fi
 
 echo "[2/4] 组装 ${APP_NAME}.app 应用包..."
 rm -rf "$BUILD_STAGE" "$OUT_APP" "$OUT_PKG"
-mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
+mkdir -p "$BUILD_STAGE"
 
-if [[ -d "$OUT_BIN" ]]; then
-  cp -R "$OUT_BIN"/. "$APP_BUNDLE/Contents/MacOS/"
+if [[ -d "$OUT_APP_SRC" ]]; then
+  cp -R "$OUT_APP_SRC" "$APP_BUNDLE"
+  mkdir -p "$APP_BUNDLE/Contents/Resources"
   find "$APP_BUNDLE" -name "*.dist-info" -type d -exec rm -rf {} + || true
 else
+  mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
   cp "$OUT_BIN" "$APP_BUNDLE/Contents/MacOS/${APP_NAME}"
 fi
 chmod +x "$APP_BUNDLE/Contents/MacOS/${APP_NAME}"
