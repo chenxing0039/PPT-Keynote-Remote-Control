@@ -32,7 +32,7 @@ permissions:
 jobs:
   build-mac-arm64:
     name: Build ShowAgentMac Native Apple Silicon (M1/M2/M3/M4 · Instant-Launch)
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

@@ -50,6 +50,7 @@ mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 
 if [[ -d "$OUT_BIN" ]]; then
   cp -R "$OUT_BIN"/. "$APP_BUNDLE/Contents/MacOS/"
+  find "$APP_BUNDLE" -name "*.dist-info" -type d -exec rm -rf {} + || true
 else
   cp "$OUT_BIN" "$APP_BUNDLE/Contents/MacOS/${APP_NAME}"
 fi
