@@ -1198,10 +1198,16 @@ class MacPresentationController:
                 else f'name is "{esc_name}"'
             ) if esc_name else ""
 
-            # 1) 激活目标演示文稿并设为演讲者放映类型，再优先用 macOS PowerPoint 原生演讲者视图快捷键 Option+Return 启动
+            # 1) 激活目标演示文稿并设为演讲者放映类型；若已在放映则先退出确保从头进入演讲者视图
             prep_lines = [
                 'tell application "Microsoft PowerPoint"',
                 "    activate",
+                "    try",
+                "        if (count of slide show windows) > 0 then",
+                "            exit slide show slide show view of slide show window 1",
+                "            delay 0.12",
+                "        end if",
+                "    end try",
             ]
             if p_clause:
                 prep_lines += [
@@ -1225,24 +1231,69 @@ class MacPresentationController:
                 ]
             prep_lines.append("end tell")
             self._run_applescript("\n".join(prep_lines))
-            time.sleep(0.12)
+            time.sleep(0.15)
 
-            # 2) 发送 Option+Return（key code 36 using option down）直接进入演讲者视图
-            pv_script = "\n".join([
+            def _wait_ppt_show(wait_sec: float = 1.2) -> bool:
+                deadline = time.monotonic() + wait_sec
+                while time.monotonic() < deadline:
+                    ok_chk, cnt_out = self._run_applescript(
+                        'tell application "Microsoft PowerPoint" to return (count of slide show windows)',
+                        timeout=3,
+                    )
+                    if ok_chk and cnt_out.strip().isdigit() and int(cnt_out.strip()) > 0:
+                        return True
+                    time.sleep(0.15)
+                return False
+
+            # 2) 第一优先：直接点击 PowerPoint 顶部菜单「幻灯片放映 -> 演讲者视图」(兼容简/繁/英文 Office)
+            menu_pv_script = "\n".join([
                 'tell application "System Events"',
                 '    tell process "Microsoft PowerPoint"',
-                "        key code 36 using option down",
+                "        set frontmost to true",
+                "        set clickedPV to false",
+                "        repeat with mbi in menu bar items of menu bar 1",
+                "            set mbName to name of mbi",
+                '            if mbName contains "幻灯片放映" or mbName contains "Slide Show" or mbName contains "投影片放映" then',
+                "                repeat with mi in menu items of menu 1 of mbi",
+                "                    try",
+                "                        set miName to name of mi",
+                '                        if miName contains "演讲者" or miName contains "Presenter" or miName contains "簡報者" then',
+                "                            click mi",
+                "                            set clickedPV to true",
+                "                            exit repeat",
+                "                        end if",
+                "                    end try",
+                "                end repeat",
+                "                if clickedPV then exit repeat",
+                "            end if",
+                "        end repeat",
+                "        return clickedPV as string",
                 "    end tell",
                 "end tell",
             ])
-            self._run_applescript(pv_script)
-            time.sleep(0.35)
+            ok_menu, out_menu = self._run_applescript(menu_pv_script, timeout=5)
+            in_show = _wait_ppt_show(1.2) if (ok_menu and out_menu.strip().lower() == "true") else False
 
-            # 3) 校验是否已成功进入放映态；若系统未授予辅助功能权限导致快捷键未生效，则自动兜底走原生 run slide show
-            ok_chk, cnt_out = self._run_applescript(
-                'tell application "Microsoft PowerPoint" to return (count of slide show windows)'
-            )
-            in_show = ok_chk and cnt_out.strip().isdigit() and int(cnt_out.strip()) > 0
+            # 3) 第二优先：快捷键 Option+Return / Command+Option+Return 进入演讲者视图
+            if not in_show:
+                for shortcut_cmd in (
+                    "key code 36 using option down",
+                    "key code 36 using {command down, option down}",
+                ):
+                    pv_script = "\n".join([
+                        'tell application "System Events"',
+                        '    tell process "Microsoft PowerPoint"',
+                        "        set frontmost to true",
+                        f"        {shortcut_cmd}",
+                        "    end tell",
+                        "end tell",
+                    ])
+                    self._run_applescript(pv_script, timeout=4)
+                    if _wait_ppt_show(0.85):
+                        in_show = True
+                        break
+
+            # 4) 最终兜底：若系统未授予辅助功能权限导致菜单与快捷键均被拦截，则走原生 run slide show 保证演出不黑屏
             if not in_show:
                 if p_clause:
                     fallback_script = "\n".join([
