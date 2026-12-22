@@ -1,12 +1,12 @@
-name: Build ShowAgentMac PKG (Fast Unified macOS 10.13.6+)
+name: Build ShowAgentMac PKG (Native Apple Silicon + Intel Instant-Launch)
 
 on:
   workflow_dispatch:
     inputs:
       app_version:
-        description: "版本号（例如 2.2.0）"
+        description: "版本号（例如 2.3.0）"
         required: false
-        default: "2.2.0"
+        default: "2.3.0"
       prefer_keycode_jump:
         description: "是否在全屏放映时强制优先使用物理键码跳页（默认 false）"
         required: false
@@ -30,8 +30,86 @@ permissions:
   contents: read
 
 jobs:
+  build-mac-arm64:
+    name: Build ShowAgentMac Native Apple Silicon (M1/M2/M3/M4 · Instant-Launch)
+    runs-on: macos-14
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11 (Native arm64)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install build dependencies (arm64)
+        run: |
+          python3 -m venv .venv_arm64
+          echo "VENV_PY=$PWD/.venv_arm64/bin/python3" >> "$GITHUB_ENV"
+          .venv_arm64/bin/python3 -m pip install --upgrade pip
+          .venv_arm64/bin/python3 -m pip install websockets pyinstaller pyobjc-framework-Cocoa pillow
+          .venv_arm64/bin/python3 -c "import platform; print('ARCH:', platform.machine())"
+
+      - name: Optional toggle PREFER_KEYCODE_JUMP
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.prefer_keycode_jump == 'true' }}
+        run: |
+          "$VENV_PY" -c '
+          from pathlib import Path
+          p = Path("vicreo_style_listener_mac.py")
+          p.write_text(p.read_text(encoding="utf-8").replace("PREFER_KEYCODE_JUMP = False", "PREFER_KEYCODE_JUMP = True", 1), encoding="utf-8")
+          '
+
+      - name: Compile ShowAgentMac (Native arm64 · --onedir Instant-Launch)
+        run: |
+          "$VENV_PY" -m py_compile vicreo_style_listener_mac.py
+          .venv_arm64/bin/pyinstaller \
+            --noconfirm \
+            --clean \
+            --onedir \
+            --name ShowAgentMac \
+            --add-data "PPT+Keynote_远程控制.html:." \
+            --collect-all websockets \
+            --hidden-import AppKit \
+            --hidden-import Foundation \
+            --hidden-import objc \
+            --hidden-import PIL \
+            vicreo_style_listener_mac.py
+          file dist/ShowAgentMac/ShowAgentMac
+
+      - name: Assemble ShowAgentMac-macOS-AppleSilicon.pkg (with Custom StarOrbit Icon)
+        env:
+          APP_VERSION: ${{ inputs.app_version || '2.3.0' }}
+          MIN_MACOS_VERSION: "12.0"
+          PKG_FILENAME: "ShowAgentMac-macOS-AppleSilicon.pkg"
+        run: |
+          chmod +x packaging/build_pkg.sh
+          ./packaging/build_pkg.sh
+
+      - name: Package Apple Silicon release bundle
+        run: |
+          mkdir -p release_bundle_arm64
+          cp ShowAgentMac-macOS-AppleSilicon.pkg release_bundle_arm64/
+          ditto -c -k --sequesterRsrc --keepParent ShowAgentMac.app release_bundle_arm64/ShowAgentMac-AppleSilicon.app.zip
+          cat > release_bundle_arm64/安装说明.txt <<'GUIDE_EOF'
+          === 星轨演示控制系统 · ShowAgentMac（Apple Silicon M芯片原生秒开版） ===
+          适用电脑：M1 / M2 / M3 / M4 全系列 Apple Silicon Mac（原生 arm64，无需 Rosetta，双击秒开零卡顿）
+
+          1. 右键点击 ShowAgentMac-macOS-AppleSilicon.pkg -> 选择「打开」完成安装。
+          2. 在「应用程序」中双击 ShowAgentMac 启动，图标会驻留在右上角菜单栏（无终端窗口）。
+          3. 点击菜单栏图标即可查看局域网 IP、复制主控台网址。
+          4. 首次运行请在「系统设置 -> 隐私与安全性」中勾选「自动化」与「辅助功能」权限。
+          GUIDE_EOF
+          ls -lh release_bundle_arm64/
+
+      - name: Upload Native Apple Silicon PKG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ShowAgentMac-macOS-AppleSilicon-PKG
+          path: release_bundle_arm64/
+          retention-days: 30
+
   build-mac-unified:
-    name: Build ShowAgentMac Unified (macOS 10.13.6+ Intel & Rosetta M-Chip)
+    name: Build ShowAgentMac Intel (macOS 10.13.6+ · Instant-Launch)
     runs-on: macos-15-intel
     steps:
       - name: Checkout repository
@@ -61,7 +139,7 @@ jobs:
           p.write_text(p.read_text(encoding="utf-8").replace("PREFER_KEYCODE_JUMP = False", "PREFER_KEYCODE_JUMP = True", 1), encoding="utf-8")
           '
 
-      - name: Compile ShowAgentMac binary (x86_64 / macOS 10.13+)
+      - name: Compile ShowAgentMac (x86_64 / macOS 10.13+ · --onedir Instant-Launch)
         env:
           MACOSX_DEPLOYMENT_TARGET: "10.13"
         run: |
@@ -69,7 +147,7 @@ jobs:
           .venv_uni/bin/pyinstaller \
             --noconfirm \
             --clean \
-            --onefile \
+            --onedir \
             --name ShowAgentMac \
             --add-data "PPT+Keynote_远程控制.html:." \
             --collect-all websockets \
@@ -78,34 +156,34 @@ jobs:
             --hidden-import objc \
             --hidden-import PIL \
             vicreo_style_listener_mac.py
-          file dist/ShowAgentMac
+          file dist/ShowAgentMac/ShowAgentMac
 
       - name: Assemble ShowAgentMac-macOS-Unified.pkg (with Custom StarOrbit Icon)
         env:
-          APP_VERSION: ${{ inputs.app_version || '2.2.0' }}
+          APP_VERSION: ${{ inputs.app_version || '2.3.0' }}
           MIN_MACOS_VERSION: "10.13"
           PKG_FILENAME: "ShowAgentMac-macOS-Unified.pkg"
         run: |
           chmod +x packaging/build_pkg.sh
           ./packaging/build_pkg.sh
 
-      - name: Package release bundle
+      - name: Package Intel release bundle
         run: |
           mkdir -p release_bundle
           cp ShowAgentMac-macOS-Unified.pkg release_bundle/
           ditto -c -k --sequesterRsrc --keepParent ShowAgentMac.app release_bundle/ShowAgentMac.app.zip
           cat > release_bundle/安装说明.txt <<'GUIDE_EOF'
-          === 星轨演示控制系统 · ShowAgentMac（macOS 全系列极速统一版） ===
-          适用电脑：所有 Intel 芯片 Mac（macOS 10.13.6 及以上）+ M1/M2/M3/M4 芯片 Mac（自动通过 Rosetta 运行）
+          === 星轨演示控制系统 · ShowAgentMac（Intel 芯片秒开版） ===
+          适用电脑：所有 Intel 芯片 Mac（macOS 10.13.6 及以上）；M1/M2/M3/M4 芯片 Mac 请优先下载 AppleSilicon 原生版。
 
           1. 右键点击 ShowAgentMac-macOS-Unified.pkg -> 选择「打开」完成安装。
           2. 在「应用程序」中双击 ShowAgentMac 启动，图标会驻留在右上角菜单栏（无终端窗口）。
-          3. 点击菜单栏图标即可查看局域网 IP、打开通用 Web 主控台（http://<本机IP>:8766）。
+          3. 点击菜单栏图标即可查看局域网 IP、复制主控台网址。
           4. 首次运行请在「系统设置 -> 隐私与安全性」中勾选「自动化」与「辅助功能」权限。
           GUIDE_EOF
           ls -lh release_bundle/
 
-      - name: Upload Unified macOS PKG artifact
+      - name: Upload Intel macOS PKG artifact
         uses: actions/upload-artifact@v4
         with:
           name: ShowAgentMac-macOS-Unified-PKG

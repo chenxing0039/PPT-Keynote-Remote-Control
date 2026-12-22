@@ -1,4 +1,6 @@
 import asyncio
+import base64
+import io
 import json
 import os
 import platform
@@ -234,14 +236,16 @@ def extract_slide_thumbnail(file_path: Path) -> str:
     return data_uri
 
 
-_LIVE_PREVIEW_CACHE: Dict[str, Any] = {"key": None, "ts": 0.0, "data": ""}
+_LIVE_PREVIEW_CACHE: Dict[str, Any] = {"key": None, "ts": 0.0, "data": "", "fail_until": 0.0}
+_LIVE_PREVIEW_LOCK = threading.Lock()
 
 
 def _capture_live_preview_cached(active_file: str, status: str, cur: int) -> str:
     """
-    轻量按需实时页面画面抓图（仅在全屏放映中且页码变化时触发，不翻页 0 消耗）：
+    轻量按需实时页面画面抓图（在后台线程异步触发，绝不阻塞翻页与主控指令）：
     - 优先截取扩展大屏（观众画面），无扩展屏时回退主屏；
-    - 压缩为 360x204 JPEG（约 15~25KB），对播控电脑与局域网零负担。
+    - 压缩为 360x204 JPEG（约 15~25KB），对播控电脑与局域网零负担；
+    - 若系统未授予录屏权限或抓图失败，自动退避 15 秒，避免反复卡顿。
     """
     if status != "playing":
         return ""
@@ -249,7 +253,12 @@ def _capture_live_preview_cached(active_file: str, status: str, cur: int) -> str
     cache_key = (active_file or "", int(cur or 0))
     if _LIVE_PREVIEW_CACHE["key"] == cache_key and (now - _LIVE_PREVIEW_CACHE["ts"]) < 3.5:
         return str(_LIVE_PREVIEW_CACHE["data"] or "")
-    if (now - _LIVE_PREVIEW_CACHE["ts"]) < 0.38:
+    if (now - _LIVE_PREVIEW_CACHE["ts"]) < 0.45:
+        return str(_LIVE_PREVIEW_CACHE["data"] or "")
+    if now < float(_LIVE_PREVIEW_CACHE.get("fail_until") or 0.0):
+        return str(_LIVE_PREVIEW_CACHE["data"] or "")
+
+    if not _LIVE_PREVIEW_LOCK.acquire(blocking=False):
         return str(_LIVE_PREVIEW_CACHE["data"] or "")
 
     data_uri = ""
@@ -260,25 +269,29 @@ def _capture_live_preview_cached(active_file: str, status: str, cur: int) -> str
             tmp_path = os.path.join(tempfile.gettempdir(), f"starorbit_live_{os.getpid()}.jpg")
             captured = False
             for disp in ("2", "1"):
-                res = subprocess.run(
-                    ["screencapture", "-x", "-t", "jpg", "-D", disp, tmp_path],
-                    capture_output=True,
-                    timeout=1.8,
-                )
-                if res.returncode == 0 and os.path.exists(tmp_path) and os.path.getsize(tmp_path) > 1024:
-                    captured = True
+                try:
+                    res = subprocess.run(
+                        ["screencapture", "-x", "-t", "jpg", "-D", disp, tmp_path],
+                        capture_output=True,
+                        timeout=1.2,
+                    )
+                    if res.returncode == 0 and os.path.exists(tmp_path) and os.path.getsize(tmp_path) > 1024:
+                        captured = True
+                        break
+                except Exception:
                     break
             if captured:
                 raw = b""
                 try:
                     from PIL import Image  # type: ignore
-                    im = Image.open(tmp_path).convert("RGB")
-                    im.thumbnail((360, 204))
-                    buf = io.BytesIO()
-                    im.save(buf, format="JPEG", quality=62, optimize=True)
-                    raw = buf.getvalue()
+                    with Image.open(tmp_path) as src_im:
+                        im = src_im.convert("RGB")
+                        im.thumbnail((360, 204))
+                        buf = io.BytesIO()
+                        im.save(buf, format="JPEG", quality=62, optimize=True)
+                        raw = buf.getvalue()
                 except Exception:
-                    subprocess.run(["sips", "-Z", "360", "-s", "formatOptions", "62", tmp_path], capture_output=True, timeout=1.5)
+                    subprocess.run(["sips", "-Z", "360", "-s", "formatOptions", "62", tmp_path], capture_output=True, timeout=1.2)
                     raw = Path(tmp_path).read_bytes()
                 try:
                     os.remove(tmp_path)
@@ -286,6 +299,8 @@ def _capture_live_preview_cached(active_file: str, status: str, cur: int) -> str
                     pass
                 if raw and len(raw) <= 120 * 1024:
                     data_uri = "data:image/jpeg;base64," + base64.b64encode(raw).decode("ascii")
+            else:
+                _LIVE_PREVIEW_CACHE["fail_until"] = time.time() + 15.0
         elif sys_name == "windows":
             from PIL import ImageGrab  # type: ignore
             im = None
@@ -310,11 +325,15 @@ def _capture_live_preview_cached(active_file: str, status: str, cur: int) -> str
                     data_uri = "data:image/jpeg;base64," + base64.b64encode(raw).decode("ascii")
     except Exception:
         data_uri = ""
+        _LIVE_PREVIEW_CACHE["fail_until"] = time.time() + 15.0
+    finally:
+        _LIVE_PREVIEW_LOCK.release()
 
     _LIVE_PREVIEW_CACHE["key"] = cache_key
     _LIVE_PREVIEW_CACHE["ts"] = now
     if data_uri:
         _LIVE_PREVIEW_CACHE["data"] = data_uri
+        _LIVE_PREVIEW_CACHE["fail_until"] = 0.0
     return data_uri
 
 
@@ -373,7 +392,12 @@ def _is_private_lan_ipv4(ip: str) -> bool:
     )
 
 
-def get_all_local_ips() -> List[str]:
+_LOCAL_IPS_CACHE: Dict[str, Any] = {"ips": [], "ts": 0.0, "refreshing": False}
+_LOCAL_IPS_LOCK = threading.Lock()
+_CACHED_HOSTNAME: Optional[str] = None
+
+
+def _probe_local_ips_now() -> List[str]:
     found: List[str] = []
 
     def add_ip(candidate: str) -> None:
@@ -381,51 +405,40 @@ def get_all_local_ips() -> List[str]:
         if _is_valid_lan_ipv4(c) and c not in found:
             found.append(c)
 
-    # 1. UDP 路由表探测主出口 IP
+    # 1. UDP 路由表探测主出口 IP（纯内核路由查询，不发包，毫秒级）
     for target in ("223.5.5.5", "8.8.8.8"):
         try:
             s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-            s.settimeout(0.4)
+            s.settimeout(0.2)
             s.connect((target, 80))
             add_ip(s.getsockname()[0])
             s.close()
         except Exception:
             pass
 
-    # 2. macOS 下优先读取 en0/en1/... 物理网卡（支持无外网/网线直连场景）
+    # 2. macOS 下只执行 1 次 ifconfig（一次性拿到 en0..en6 / bridge100 全部网卡 IP，避免 8 次串行 ipconfig 卡顿）
     if platform.system().lower() == "darwin":
-        for iface in ("en0", "en1", "en2", "en3", "en4", "en5", "en6", "bridge100"):
-            try:
-                out = subprocess.check_output(
-                    ["ipconfig", "getifaddr", iface],
-                    stderr=subprocess.DEVNULL,
-                    text=True,
-                    timeout=1.0,
-                ).strip()
-                add_ip(out)
-            except Exception:
-                pass
         try:
             raw = subprocess.check_output(
                 ["ifconfig"],
                 stderr=subprocess.DEVNULL,
                 text=True,
-                timeout=1.5,
+                timeout=1.0,
             )
             for m in re.findall(r"inet\s+(\d{1,3}(?:\.\d{1,3}){3})", raw):
                 add_ip(m)
         except Exception:
             pass
-
-    # 3. 主机名解析兜底
-    try:
-        hostname = socket.gethostname()
-        for info in socket.getaddrinfo(hostname, None, socket.AF_INET):
-            addr = info[4][0]
-            if isinstance(addr, str):
-                add_ip(addr)
-    except Exception:
-        pass
+    else:
+        # Windows / Linux 主机名解析兜底（macOS 跳过 getaddrinfo 避免 mDNS 5秒阻塞）
+        try:
+            hostname = socket.gethostname()
+            for info in socket.getaddrinfo(hostname, None, socket.AF_INET):
+                addr = info[4][0]
+                if isinstance(addr, str):
+                    add_ip(addr)
+        except Exception:
+            pass
 
     lan_preferred = [ip for ip in found if ip.startswith("192.168.") or ip.startswith("10.")]
     lan_172 = [ip for ip in found if _is_private_lan_ipv4(ip) and ip not in lan_preferred]
@@ -436,18 +449,51 @@ def get_all_local_ips() -> List[str]:
     return ordered if ordered else ["127.0.0.1"]
 
 
+def _refresh_local_ips_bg() -> None:
+    try:
+        ips = _probe_local_ips_now()
+        with _LOCAL_IPS_LOCK:
+            _LOCAL_IPS_CACHE["ips"] = ips
+            _LOCAL_IPS_CACHE["ts"] = time.monotonic()
+    finally:
+        with _LOCAL_IPS_LOCK:
+            _LOCAL_IPS_CACHE["refreshing"] = False
+
+
+def get_all_local_ips(force_sync: bool = False) -> List[str]:
+    now = time.monotonic()
+    with _LOCAL_IPS_LOCK:
+        cached = list(_LOCAL_IPS_CACHE["ips"])
+        age = now - float(_LOCAL_IPS_CACHE["ts"] or 0.0)
+        if cached and not force_sync:
+            if age > 15.0 and not _LOCAL_IPS_CACHE["refreshing"]:
+                _LOCAL_IPS_CACHE["refreshing"] = True
+                threading.Thread(target=_refresh_local_ips_bg, daemon=True).start()
+            return cached
+
+    ips = _probe_local_ips_now()
+    with _LOCAL_IPS_LOCK:
+        _LOCAL_IPS_CACHE["ips"] = ips
+        _LOCAL_IPS_CACHE["ts"] = time.monotonic()
+        _LOCAL_IPS_CACHE["refreshing"] = False
+    return list(ips)
+
+
 def get_local_ip() -> str:
     ips = get_all_local_ips()
     return ips[0] if ips else "127.0.0.1"
 
 
 def get_machine_info(watched_dir: Path) -> Dict[str, Any]:
+    global _CACHED_HOSTNAME
     sys_name = platform.system().lower()
     os_label = "macOS" if sys_name == "darwin" else ("Windows" if sys_name == "windows" else sys_name)
     software_label = "Keynote / PPT" if sys_name == "darwin" else "PowerPoint"
-    hostname = socket.gethostname()
-    ip = get_local_ip()
+    if not _CACHED_HOSTNAME:
+        _CACHED_HOSTNAME = socket.gethostname()
+    hostname = _CACHED_HOSTNAME
     all_ips = get_all_local_ips()
+    ip = all_ips[0] if all_ips else "127.0.0.1"
     return {
         "id": f"host_{hostname}_{ip}".replace(".", "_"),
         "name": f"{hostname} ({ip})",
@@ -714,10 +760,6 @@ class MacPresentationController:
             "current_page": cur,
             "total_pages": tot,
         }
-        if status == "playing":
-            pv = _capture_live_preview_cached(resolved_path, status, cur)
-            if pv:
-                tel["live_preview"] = pv
         return {"type": "telemetry", "telemetry": tel}
 
     def _keynote_jump_native(self, mode: str, page: Optional[int] = None) -> Tuple[bool, str, int, int, int]:
@@ -890,16 +932,45 @@ class MacPresentationController:
             cmd = "show next" if action == "next" else "show previous"
             script = "\n".join([
                 'tell application "Keynote"',
-                "    activate",
                 "    if playing is true then",
                 f"        {cmd}",
+                "    else",
+                "        activate",
+                "    end if",
+                "    if (count of documents) > 0 then",
+                "        set totalSlides to count of slides of front document",
+                "        set curSlide to slide number of current slide of front document",
+                "        set isPlaying to playing",
+                '        return (isPlaying as string) & "|" & (curSlide as string) & "|" & (totalSlides as string)',
+                "    else",
+                '        return "false|1|0"',
                 "    end if",
                 "end tell",
             ])
-            ok, err = self._run_applescript(script)
+            ok, out = self._run_applescript(script, timeout=6)
             if not ok:
-                return {"type": "ack", "ok": False, "action": action, "message": f"Keynote 翻页失败: {err}"}
-            time.sleep(0.05)
+                return {"type": "ack", "ok": False, "action": action, "message": f"Keynote 翻页失败: {out}"}
+            if "|" in out:
+                parts = out.split("|")
+                if len(parts) == 3:
+                    is_play = parts[0].strip().lower() == "true"
+                    try:
+                        cur = max(1, int(parts[1].strip()))
+                    except Exception:
+                        cur = 1
+                    try:
+                        tot = max(0, int(parts[2].strip()))
+                    except Exception:
+                        tot = 0
+                    return {
+                        "type": "telemetry",
+                        "telemetry": {
+                            "active_file": resolved_path,
+                            "status": "playing" if is_play else "opened",
+                            "current_page": cur,
+                            "total_pages": tot,
+                        },
+                    }
             return self._build_keynote_telemetry(resolved_path, "playing")
 
         if action in ("first", "last", "goto"):
@@ -996,10 +1067,6 @@ class MacPresentationController:
             "current_page": cur,
             "total_pages": tot,
         }
-        if status == "playing":
-            pv = _capture_live_preview_cached(resolved_path, status, cur)
-            if pv:
-                tel["live_preview"] = pv
         return {"type": "telemetry", "telemetry": tel}
 
     def _powerpoint_jump_native(self, mode: str, page: Optional[int] = None) -> Tuple[bool, str, int, int]:
@@ -1259,16 +1326,55 @@ class MacPresentationController:
             cmd = "go to next slide" if action == "next" else "go to previous slide"
             script = "\n".join([
                 'tell application "Microsoft PowerPoint"',
-                "    activate",
-                "    if (count of slide show windows) > 0 then",
-                f"        {cmd} slide show view of slide show window 1",
+                "    set totalSlides to 0",
+                "    set curSlide to 1",
+                "    set isPlaying to false",
+                "    if (count of presentations) > 0 then",
+                "        try",
+                "            set totalSlides to count of slides of active presentation",
+                "        end try",
                 "    end if",
+                "    if (count of slide show windows) > 0 then",
+                "        set isPlaying to true",
+                "        set ssView to slide show view of slide show window 1",
+                f"        {cmd} ssView",
+                "        try",
+                "            set curSlide to current show position of ssView",
+                "        on error",
+                "            try",
+                "                set curSlide to slide index of slide of ssView",
+                "            end try",
+                "        end try",
+                "    else",
+                "        activate",
+                "    end if",
+                '    return (isPlaying as string) & "|" & (curSlide as string) & "|" & (totalSlides as string)',
                 "end tell",
             ])
-            ok, err = self._run_applescript(script)
+            ok, out = self._run_applescript(script, timeout=6)
             if not ok:
-                return {"type": "ack", "ok": False, "action": action, "message": f"PowerPoint 翻页失败: {err}"}
-            time.sleep(0.05)
+                return {"type": "ack", "ok": False, "action": action, "message": f"PowerPoint 翻页失败: {out}"}
+            if "|" in out:
+                parts = out.split("|")
+                if len(parts) == 3:
+                    is_play = parts[0].strip().lower() == "true"
+                    try:
+                        cur = max(1, int(parts[1].strip()))
+                    except Exception:
+                        cur = 1
+                    try:
+                        tot = max(0, int(parts[2].strip()))
+                    except Exception:
+                        tot = 0
+                    return {
+                        "type": "telemetry",
+                        "telemetry": {
+                            "active_file": resolved_path,
+                            "status": "playing" if is_play else "opened",
+                            "current_page": cur,
+                            "total_pages": tot,
+                        },
+                    }
             return self._build_powerpoint_telemetry(resolved_path, "playing")
 
         if action in ("first", "last", "goto"):
@@ -1631,6 +1737,7 @@ class ListenerHub:
         self.stop_event: Optional[asyncio.Event] = None
         self._tcp_started: bool = False
         self.active_uploads: Dict[str, Dict[str, Any]] = {}
+        self._preview_task: Optional[asyncio.Task] = None
 
     def _record_command(self, action: Optional[str], page: Optional[int] = None) -> None:
         if not action:
@@ -1705,8 +1812,8 @@ class ListenerHub:
 
     async def send_initial_sync(self, ws: Any) -> None:
         info = get_machine_info(self.watched_dir)
-        tree_payload = self.refresh_and_build_tree()
         await ws.send(json.dumps({"type": "register_machine", "machine": info}, ensure_ascii=False))
+        tree_payload = await asyncio.to_thread(self.refresh_and_build_tree)
         await ws.send(json.dumps(tree_payload, ensure_ascii=False))
         print(f"[SYNC] 已推送终端信息 (IP: {info['ip']}) 与目录树 ({self.watched_dir})")
 
@@ -1722,6 +1829,61 @@ class ListenerHub:
                 dead.append(ws)
         for ws in dead:
             self.clients.discard(ws)
+
+    def _schedule_live_preview(self, tel: Dict[str, Any]) -> None:
+        if tel.get("status") != "playing":
+            return
+        if self._preview_task and not self._preview_task.done():
+            self._preview_task.cancel()
+
+        snap = dict(tel)
+
+        async def _capture_and_push() -> None:
+            try:
+                await asyncio.sleep(0.16)
+                pv = await asyncio.to_thread(
+                    _capture_live_preview_cached,
+                    str(snap.get("active_file") or ""),
+                    str(snap.get("status") or ""),
+                    int(snap.get("current_page") or 0),
+                )
+                if pv:
+                    snap["live_preview"] = pv
+                    await self.broadcast({
+                        "type": "telemetry",
+                        "telemetry": snap,
+                        "machine": get_machine_info(self.watched_dir),
+                    })
+            except asyncio.CancelledError:
+                return
+            except Exception:
+                return
+
+        self._preview_task = asyncio.create_task(_capture_and_push())
+
+    async def _dispatch_presentation_cmd(self, ws: Any, msg_type: str, data: Dict[str, Any]) -> None:
+        try:
+            result = await asyncio.to_thread(
+                execute_presentation_action,
+                action=msg_type,
+                file_path=data.get("file_path"),
+                page=data.get("page"),
+            )
+            if isinstance(result, dict) and result.get("type") == "telemetry":
+                result.setdefault("machine", get_machine_info(self.watched_dir))
+                tel = result.get("telemetry")
+                if isinstance(tel, dict) and tel.get("status") == "playing" and not tel.get("live_preview"):
+                    self._schedule_live_preview(tel)
+            try:
+                await ws.send(json.dumps(result, ensure_ascii=False))
+            except Exception:
+                pass
+            if msg_type == "close":
+                await asyncio.sleep(0.3)
+                tree_payload = await asyncio.to_thread(self.refresh_and_build_tree)
+                await self.broadcast(tree_payload)
+        except Exception as exc:
+            print(f"[CMD ERR] {msg_type}: {exc}")
 
     async def handle_ws(self, ws: Any, path: Optional[str] = None) -> None:
         self.clients.add(ws)
@@ -1796,7 +1958,6 @@ class ListenerHub:
                             "message": f"创建临时文件失败: {exc}",
                         }, ensure_ascii=False))
                 elif msg_type == "upload_chunk":
-                    import base64
                     transfer_id = str(data.get("transfer_id") or "")
                     uinfo = self.active_uploads.get(transfer_id)
                     if not uinfo:
@@ -1880,19 +2041,7 @@ class ListenerHub:
                     self._cleanup_upload(transfer_id, remove_part=True)
                 elif msg_type in ("open", "play", "stop_play", "exit", "close", "next", "prev", "first", "last", "goto"):
                     self._record_command(msg_type, data.get("page"))
-                    result = await asyncio.to_thread(
-                        execute_presentation_action,
-                        action=msg_type,
-                        file_path=data.get("file_path"),
-                        page=data.get("page"),
-                    )
-                    if isinstance(result, dict) and result.get("type") == "telemetry":
-                        result.setdefault("machine", get_machine_info(self.watched_dir))
-                    await ws.send(json.dumps(result, ensure_ascii=False))
-                    if msg_type == "close":
-                        await asyncio.sleep(0.3)
-                        tree_payload = await asyncio.to_thread(self.refresh_and_build_tree)
-                        await self.broadcast(tree_payload)
+                    asyncio.create_task(self._dispatch_presentation_cmd(ws, msg_type, data))
         except Exception as exc:
             print(f"[WS] 连接结束: {exc}")
         finally:

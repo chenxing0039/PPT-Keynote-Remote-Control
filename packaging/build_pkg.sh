@@ -33,19 +33,26 @@ if [[ "$(uname -s)" != "Darwin" ]]; then
   exit 1
 fi
 
-if [[ ! -f "$OUT_BIN" ]]; then
+if [[ -d "$OUT_BIN" && -f "$OUT_BIN/${APP_NAME}" ]]; then
+  echo "[1/4] 检测到极速秒开 --onedir 目录产物，检查二进制架构..."
+  file "$OUT_BIN/${APP_NAME}"
+elif [[ -f "$OUT_BIN" ]]; then
+  echo "[1/4] 检查二进制架构..."
+  file "$OUT_BIN"
+else
   echo "[ERROR] 未找到 PyInstaller 编译产物: $OUT_BIN"
   exit 1
 fi
-
-echo "[1/4] 检查二进制架构..."
-file "$OUT_BIN"
 
 echo "[2/4] 组装 ${APP_NAME}.app 应用包..."
 rm -rf "$BUILD_STAGE" "$OUT_APP" "$OUT_PKG"
 mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 
-cp "$OUT_BIN" "$APP_BUNDLE/Contents/MacOS/${APP_NAME}"
+if [[ -d "$OUT_BIN" ]]; then
+  cp -R "$OUT_BIN"/. "$APP_BUNDLE/Contents/MacOS/"
+else
+  cp "$OUT_BIN" "$APP_BUNDLE/Contents/MacOS/${APP_NAME}"
+fi
 chmod +x "$APP_BUNDLE/Contents/MacOS/${APP_NAME}"
 
 ICON_PNG="$ROOT_DIR/assets/icons/slide_control.png"
