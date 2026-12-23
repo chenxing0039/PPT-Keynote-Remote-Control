@@ -239,13 +239,77 @@ def extract_slide_thumbnail(file_path: Path) -> str:
 _LIVE_PREVIEW_CACHE: Dict[str, Any] = {"key": None, "ts": 0.0, "data": "", "fail_until": 0.0}
 _LIVE_PREVIEW_LOCK = threading.Lock()
 
+MAC_CG_FLAG_SHIFT = 0x00020000
+MAC_CG_FLAG_OPTION = 0x00080000
+MAC_CG_FLAG_COMMAND = 0x00100000
+
+
+def _mac_is_accessibility_trusted() -> bool:
+    if platform.system().lower() != "darwin":
+        return True
+    try:
+        import ctypes
+        app_svc = ctypes.CDLL("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices")
+        app_svc.AXIsProcessTrusted.restype = ctypes.c_bool
+        return bool(app_svc.AXIsProcessTrusted())
+    except Exception:
+        return False
+
+
+def _mac_has_screen_capture_access() -> bool:
+    """静默检测 macOS 录屏权限，绝对不会触发系统弹窗。"""
+    if platform.system().lower() != "darwin":
+        return True
+    try:
+        import ctypes
+        cg = ctypes.CDLL("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+        cg.CGPreflightScreenCaptureAccess.restype = ctypes.c_bool
+        return bool(cg.CGPreflightScreenCaptureAccess())
+    except Exception:
+        return False
+
+
+def _mac_post_key_cgevent(keycode: int, flags: int = 0) -> bool:
+    """使用原生 CoreGraphics 发送物理按键事件（绕过 System Events 自动化权限，仅需辅助功能）。"""
+    if platform.system().lower() != "darwin":
+        return False
+    try:
+        import ctypes
+        cg = ctypes.CDLL("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+        cf = ctypes.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
+        cg.CGEventCreateKeyboardEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint16, ctypes.c_bool]
+        cg.CGEventCreateKeyboardEvent.restype = ctypes.c_void_p
+        cg.CGEventSetFlags.argtypes = [ctypes.c_void_p, ctypes.c_uint64]
+        cg.CGEventSetFlags.restype = None
+        cg.CGEventPost.argtypes = [ctypes.c_uint32, ctypes.c_void_p]
+        cg.CGEventPost.restype = None
+        cf.CFRelease.argtypes = [ctypes.c_void_p]
+        cf.CFRelease.restype = None
+
+        ev_down = cg.CGEventCreateKeyboardEvent(None, int(keycode), True)
+        ev_up = cg.CGEventCreateKeyboardEvent(None, int(keycode), False)
+        if not ev_down or not ev_up:
+            return False
+        if flags:
+            cg.CGEventSetFlags(ev_down, int(flags))
+            cg.CGEventSetFlags(ev_up, int(flags))
+        cg.CGEventPost(0, ev_down)
+        time.sleep(0.03)
+        cg.CGEventPost(0, ev_up)
+        cf.CFRelease(ev_down)
+        cf.CFRelease(ev_up)
+        return True
+    except Exception as exc:
+        print(f"[CGEVENT ERR] {exc}")
+        return False
+
 
 def _capture_live_preview_cached(active_file: str, status: str, cur: int) -> str:
     """
     轻量按需实时页面画面抓图（在后台线程异步触发，绝不阻塞翻页与主控指令）：
+    - macOS 下先静默检查 CGPreflightScreenCaptureAccess()，未授权直接跳过，绝不弹系统录屏提示窗；
     - 优先截取扩展大屏（观众画面），无扩展屏时回退主屏；
-    - 压缩为 360x204 JPEG（约 15~25KB），对播控电脑与局域网零负担；
-    - 若系统未授予录屏权限或抓图失败，自动退避 15 秒，避免反复卡顿。
+    - 压缩为 360x204 JPEG（约 15~25KB），对播控电脑与局域网零负担。
     """
     if status != "playing":
         return ""
@@ -258,11 +322,15 @@ def _capture_live_preview_cached(active_file: str, status: str, cur: int) -> str
     if now < float(_LIVE_PREVIEW_CACHE.get("fail_until") or 0.0):
         return str(_LIVE_PREVIEW_CACHE["data"] or "")
 
+    sys_name = platform.system().lower()
+    if sys_name == "darwin" and not _mac_has_screen_capture_access():
+        _LIVE_PREVIEW_CACHE["fail_until"] = now + 30.0
+        return ""
+
     if not _LIVE_PREVIEW_LOCK.acquire(blocking=False):
         return str(_LIVE_PREVIEW_CACHE["data"] or "")
 
     data_uri = ""
-    sys_name = platform.system().lower()
     try:
         if sys_name == "darwin":
             import tempfile
@@ -1231,9 +1299,9 @@ class MacPresentationController:
                 ]
             prep_lines.append("end tell")
             self._run_applescript("\n".join(prep_lines))
-            time.sleep(0.15)
+            time.sleep(0.25)
 
-            def _wait_ppt_show(wait_sec: float = 1.2) -> bool:
+            def _wait_ppt_show(wait_sec: float = 1.1) -> bool:
                 deadline = time.monotonic() + wait_sec
                 while time.monotonic() < deadline:
                     ok_chk, cnt_out = self._run_applescript(
@@ -1245,56 +1313,61 @@ class MacPresentationController:
                     time.sleep(0.15)
                 return False
 
-            # 2) 第一优先：直接点击 PowerPoint 顶部菜单「幻灯片放映 -> 演讲者视图」(兼容简/繁/英文 Office)
-            menu_pv_script = "\n".join([
-                'tell application "System Events"',
-                '    tell process "Microsoft PowerPoint"',
-                "        set frontmost to true",
-                "        set clickedPV to false",
-                "        repeat with mbi in menu bar items of menu bar 1",
-                "            set mbName to name of mbi",
-                '            if mbName contains "幻灯片放映" or mbName contains "Slide Show" or mbName contains "投影片放映" then',
-                "                repeat with mi in menu items of menu 1 of mbi",
-                "                    try",
-                "                        set miName to name of mi",
-                '                        if miName contains "演讲者" or miName contains "Presenter" or miName contains "簡報者" then',
-                "                            click mi",
-                "                            set clickedPV to true",
-                "                            exit repeat",
-                "                        end if",
-                "                    end try",
-                "                end repeat",
-                "                if clickedPV then exit repeat",
-                "            end if",
-                "        end repeat",
-                "        return clickedPV as string",
-                "    end tell",
-                "end tell",
-            ])
-            ok_menu, out_menu = self._run_applescript(menu_pv_script, timeout=5)
-            in_show = _wait_ppt_show(1.2) if (ok_menu and out_menu.strip().lower() == "true") else False
+            ax_ok = _mac_is_accessibility_trusted()
+            in_show = False
 
-            # 3) 第二优先：快捷键 Option+Return / Command+Option+Return 进入演讲者视图
-            if not in_show:
-                for shortcut_cmd in (
-                    "key code 36 using option down",
-                    "key code 36 using {command down, option down}",
-                ):
-                    pv_script = "\n".join([
-                        'tell application "System Events"',
-                        '    tell process "Microsoft PowerPoint"',
-                        "        set frontmost to true",
-                        f"        {shortcut_cmd}",
-                        "    end tell",
-                        "end tell",
-                    ])
-                    self._run_applescript(pv_script, timeout=4)
-                    if _wait_ppt_show(0.85):
-                        in_show = True
-                        break
+            # 2) 第一优先：原生 CoreGraphics 直接发送 Option+Return（绕过 System Events 自动化权限，M芯片直达演讲者视图）
+            if ax_ok:
+                if _mac_post_key_cgevent(MAC_KEYCODE_RETURN, MAC_CG_FLAG_OPTION):
+                    in_show = _wait_ppt_show(1.1)
+                    if in_show:
+                        print("[PPT PLAY] 已通过原生 CGEvent Option+Return 进入演讲者视图")
 
-            # 4) 最终兜底：若系统未授予辅助功能权限导致菜单与快捷键均被拦截，则走原生 run slide show 保证演出不黑屏
+            # 3) 第二优先：直接点击 PowerPoint 顶部菜单「幻灯片放映 -> 演讲者视图」(兼容简/繁/英文 Office)
             if not in_show:
+                menu_pv_script = "\n".join([
+                    'tell application "System Events"',
+                    '    tell process "Microsoft PowerPoint"',
+                    "        set frontmost to true",
+                    "        set clickedPV to false",
+                    "        repeat with mbi in menu bar items of menu bar 1",
+                    "            try",
+                    "                set mbName to name of mbi",
+                    '                if mbName contains "幻灯片放映" or mbName contains "Slide Show" or mbName contains "投影片放映" then',
+                    "                    repeat with mi in menu items of menu 1 of mbi",
+                    "                        try",
+                    "                            set miName to name of mi",
+                    '                            if miName contains "演讲者" or miName contains "Presenter" or miName contains "簡報者" then',
+                    "                                click mi",
+                    "                                set clickedPV to true",
+                    "                                exit repeat",
+                    "                            end if",
+                    "                        end try",
+                    "                    end repeat",
+                    "                    if clickedPV then exit repeat",
+                    "                end if",
+                    "            end try",
+                    "        end repeat",
+                    "        return clickedPV as string",
+                    "    end tell",
+                    "end tell",
+                ])
+                ok_menu, out_menu = self._run_applescript(menu_pv_script, timeout=5)
+                if ok_menu and out_menu.strip().lower() == "true":
+                    in_show = _wait_ppt_show(1.1)
+                    if in_show:
+                        print("[PPT PLAY] 已通过菜单栏「演讲者视图」进入演讲者视图")
+
+            # 4) 第三优先：原生 CGEvent Command+Option+Return / System Events Option+Return 兜底
+            if not in_show and ax_ok:
+                if _mac_post_key_cgevent(MAC_KEYCODE_RETURN, MAC_CG_FLAG_COMMAND | MAC_CG_FLAG_OPTION):
+                    in_show = _wait_ppt_show(0.85)
+                    if in_show:
+                        print("[PPT PLAY] 已通过原生 CGEvent Cmd+Option+Return 进入演讲者视图")
+
+            # 5) 最终兜底：若系统未授予辅助功能权限导致快捷键与菜单均被拦截，则走原生 run slide show 保证演出不黑屏
+            if not in_show:
+                print(f"[PPT PLAY] 演讲者视图未触发 (AXIsProcessTrusted={ax_ok})，降级原生 run slide show")
                 if p_clause:
                     fallback_script = "\n".join([
                         'tell application "Microsoft PowerPoint"',
@@ -2390,6 +2463,9 @@ def run_macos_menubar_app(hub: ListenerHub) -> bool:
             self._add_info_item(menu, f"已连接主控端：{len(self.hub.clients)} 台")
             self._add_info_item(menu, f"最近指令：{self.hub.last_command_summary}")
             self._add_info_item(menu, f"系统架构：{info['os']} ({info['arch']})")
+            ax_str = "✓ 已生效" if _mac_is_accessibility_trusted() else "⚠ 未生效"
+            sc_str = "✓ 已生效" if _mac_has_screen_capture_access() else "○ 未开启"
+            self._add_info_item(menu, f"权限体检：辅助功能 {ax_str} ｜ 录屏 {sc_str}")
 
             menu.addItem_(NSMenuItem.separatorItem())
 
