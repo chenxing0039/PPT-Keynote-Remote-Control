@@ -59,14 +59,13 @@ jobs:
           p.write_text(p.read_text(encoding="utf-8").replace("PREFER_KEYCODE_JUMP = False", "PREFER_KEYCODE_JUMP = True", 1), encoding="utf-8")
           '
 
-      - name: Compile ShowAgentMac (Native arm64 · --windowed --onedir Instant-Launch)
+      - name: Compile ShowAgentMac (Native arm64 · Clean --onefile for macOS TCC)
         run: |
           "$VENV_PY" -m py_compile vicreo_style_listener_mac.py
           .venv_arm64/bin/pyinstaller \
             --noconfirm \
             --clean \
-            --windowed \
-            --onedir \
+            --onefile \
             --name ShowAgentMac \
             --add-data "PPT+Keynote_远程控制.html:." \
             --collect-all websockets \
@@ -75,11 +74,11 @@ jobs:
             --hidden-import objc \
             --hidden-import PIL \
             vicreo_style_listener_mac.py
-          file dist/ShowAgentMac.app/Contents/MacOS/ShowAgentMac
+          file dist/ShowAgentMac
 
       - name: Assemble ShowAgentMac-macOS-AppleSilicon.pkg (with Custom StarOrbit Icon)
         env:
-          APP_VERSION: ${{ inputs.app_version || '2.3.0' }}
+          APP_VERSION: ${{ inputs.app_version || '2.3.1' }}
           MIN_MACOS_VERSION: "12.0"
           PKG_FILENAME: "ShowAgentMac-macOS-AppleSilicon.pkg"
         run: |
@@ -92,12 +91,12 @@ jobs:
           cp ShowAgentMac-macOS-AppleSilicon.pkg release_bundle_arm64/
           ditto -c -k --sequesterRsrc --keepParent ShowAgentMac.app release_bundle_arm64/ShowAgentMac-AppleSilicon.app.zip
           cat > release_bundle_arm64/安装说明.txt <<'GUIDE_EOF'
-          === 星轨演示控制系统 · ShowAgentMac（Apple Silicon M芯片原生秒开版） ===
-          适用电脑：M1 / M2 / M3 / M4 全系列 Apple Silicon Mac（原生 arm64，无需 Rosetta，双击秒开零卡顿）
+          === 星轨演示控制系统 · ShowAgentMac（Apple Silicon M芯片原生版） ===
+          适用电脑：M1 / M2 / M3 / M4 全系列 Apple Silicon Mac（原生 arm64，无需 Rosetta，零卡顿）
 
           1. 右键点击 ShowAgentMac-macOS-AppleSilicon.pkg -> 选择「打开」完成安装。
           2. 在「应用程序」中双击 ShowAgentMac 启动，图标会驻留在右上角菜单栏（无终端窗口）。
-          3. 点击菜单栏图标即可查看局域网 IP、复制主控台网址。
+          3. 点击菜单栏图标即可查看局域网 IP、权限体检状态与复制主控台网址。
           4. 首次运行请在「系统设置 -> 隐私与安全性」中勾选「自动化」与「辅助功能」权限。
           GUIDE_EOF
           ls -lh release_bundle_arm64/
@@ -110,7 +109,7 @@ jobs:
           retention-days: 30
 
   build-mac-unified:
-    name: Build ShowAgentMac Intel (macOS 10.13.6+ · Instant-Launch)
+    name: Build ShowAgentMac Intel (macOS 10.13.6+)
     runs-on: macos-15-intel
     steps:
       - name: Checkout repository
@@ -140,7 +139,7 @@ jobs:
           p.write_text(p.read_text(encoding="utf-8").replace("PREFER_KEYCODE_JUMP = False", "PREFER_KEYCODE_JUMP = True", 1), encoding="utf-8")
           '
 
-      - name: Compile ShowAgentMac (x86_64 / macOS 10.13+ · --windowed --onedir Instant-Launch)
+      - name: Compile ShowAgentMac (x86_64 / macOS 10.13+ · Clean --onefile for macOS TCC)
         env:
           MACOSX_DEPLOYMENT_TARGET: "10.13"
         run: |
@@ -148,8 +147,7 @@ jobs:
           .venv_uni/bin/pyinstaller \
             --noconfirm \
             --clean \
-            --windowed \
-            --onedir \
+            --onefile \
             --name ShowAgentMac \
             --add-data "PPT+Keynote_远程控制.html:." \
             --collect-all websockets \
@@ -158,11 +156,11 @@ jobs:
             --hidden-import objc \
             --hidden-import PIL \
             vicreo_style_listener_mac.py
-          file dist/ShowAgentMac.app/Contents/MacOS/ShowAgentMac
+          file dist/ShowAgentMac
 
       - name: Assemble ShowAgentMac-macOS-Unified.pkg (with Custom StarOrbit Icon)
         env:
-          APP_VERSION: ${{ inputs.app_version || '2.3.0' }}
+          APP_VERSION: ${{ inputs.app_version || '2.3.1' }}
           MIN_MACOS_VERSION: "10.13"
           PKG_FILENAME: "ShowAgentMac-macOS-Unified.pkg"
         run: |
